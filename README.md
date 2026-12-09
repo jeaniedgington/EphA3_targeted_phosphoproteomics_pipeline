@@ -37,8 +37,13 @@ particular peptides are on the inclusion lists.
 | | needs |
 |---|---|
 | `tests/validate_quant.py`, `tests/reproducibility.py` | nothing — synthetic fixtures |
-| `pipeline/01` … `pipeline/09` | the extracted traces (stage 2 below) |
-| stages 1–2 | the raw data from PRIDE, plus Constellation and Thermo's libraries |
+| `pipeline/04` … `pipeline/09` — the quantification | the extracted traces from PRIDE (1.7 GB) |
+| `pipeline/01` … `pipeline/03` — recalibration | the traces; `03` also needs Constellation only if it has to re-predict (see below) |
+| stages 1–2 — conversion and extraction | the raw data, Constellation, and Thermo's libraries |
+
+Steps `01`–`03` re-derive the m/z calibration and the collision-energy offset.
+Every artifact they produce already ships in `inputs/`, so reproducing the
+published tables starts at `04`.
 
 ```bash
 conda env create -f environment.yml
@@ -112,6 +117,35 @@ Scripts take `--project <dir>` for their working directory, or the
 repository. Converted bundles are located with `EPHA3_BUNDLES_TRYPSIN` and
 `EPHA3_BUNDLES_ASPN`.
 
+### Where the spectral predictions come from
+
+Scoring a target needs a predicted MS2 spectrum. Those predictions come from the
+Prosit model `Prosit_2025_intensity_40PTM`, served by
+[Koina](https://koina.wilhelmlab.org/), and they are **cached in this repository**
+at `inputs/calibration/prosit_cache_<protease>.parquet` — 8,448 rows across the
+two proteases.
+
+The cache is deliberately two-tiered, and between them the two tiers cover every
+prediction the published result rests on:
+
+| | trypsin | AspN | covers |
+|---|---|---|---|
+| peptidoforms at the full 31-energy sweep (NCE 15–45) | 9 | 9 | re-deriving the collision-energy offset |
+| peptidoforms at NCE 27 and 30 only | 21 | 15 | the production scoring, which reads NCE 30 |
+
+So **no user of this repository contacts Koina to reproduce the published
+tables**, and none needs Constellation to do it either. `03_nce_sweep.py`
+requests predictions only for combinations absent from the cache, so with the
+shipped cache the function holding the Koina call is never entered.
+
+Koina is reached only on a genuine cache miss — a different model, a sweep
+outside 15–45, or **a different peptide set**. Such a user is by definition
+working on their own targets, which means they must run stage 2 to get traces
+for them, which already requires Constellation. That is why the Koina client is
+imported from Constellation rather than vendored here: it would add `koinapy`
+(and a Python < 3.13 ceiling) to serve someone who necessarily already has the
+alternative.
+
 ### Two review gates
 
 Two points in the pipeline require a human and refuse to proceed without one.
@@ -170,10 +204,24 @@ cross-cutting and have no single owner.
 
 ## Data availability
 
-The raw and converted mass spectrometry data are deposited in PRIDE
-(accession to be added on publication). Nothing in this repository needs to be
-regenerated to read the method; the tables in `inputs/` are sufficient to re-run
-stage 3 against the deposited traces.
+Deposited in PRIDE under accession *to be added on publication*.
+
+What a reader needs depends on where they want to start, and the three tiers
+differ enormously in size:
+
+| to run | you need | size |
+|---|---|---|
+| stage 3 only — reproduce the published tables | the **extracted traces** (`xic_trace.parquet`, 47 MB per run) | **1.7 GB** |
+| stages 2–3 — re-extract with different targets or tolerances | the converted bundles | ~65 GB |
+| everything from scratch | the `.raw` files | 209 GB |
+
+Only the first tier runs on this repository's four packages alone. The other two
+need Constellation, and the third additionally needs Thermo's licence-gated
+libraries — so **the extracted traces are what make the method independently
+checkable**, at under 1 % of the raw size. They are deposited for that reason.
+
+Nothing in this repository needs regenerating to read the method; `inputs/` plus
+the deposited traces are sufficient to re-run stage 3.
 
 `inputs/` holds every non-data input, 190 KB in total, laid out exactly as the
 scripts expect a project directory to look:
