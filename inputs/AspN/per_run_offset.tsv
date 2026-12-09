@@ -1,0 +1,20 @@
+# protease=AspN; calibrants=9; production fragment charges=1+; bright fragments at the locus apex (+/-0.1 min), one point per (run, peptide, ion), intensity-weighted; bins 100.0 Da wide, >=8 ions, MAD<=0.25 and neighbour gap<=0.15 to be used; rounds=1; per-run median over all calibration ions
+run	median_error_da
+xic_noATP_rep1	-0.07115
+xic_noATP_rep2	-0.04183
+xic_noATP_rep3	-0.03327
+xic_T0_rep1	-0.0644
+xic_T0_rep2	-0.04076
+xic_T0_rep3	-0.05591
+xic_30s_rep1	-0.05973
+xic_30s_rep2	-0.02934
+xic_30s_rep3	-0.04585
+xic_90s_rep1	-0.05112
+xic_90s_rep2	-0.05079
+xic_90s_rep3	-0.03895
+xic_6min_rep1	-0.03616
+xic_6min_rep2	-0.04683
+xic_6min_rep3	-0.05251
+xic_60min_rep1	-0.02945
+xic_60min_rep2	-0.06562
+xic_60min_rep3	-0.05664

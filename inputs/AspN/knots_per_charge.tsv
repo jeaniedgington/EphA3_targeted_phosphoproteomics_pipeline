@@ -1,0 +1,19 @@
+# protease=AspN; calibrants=9; production fragment charges=1+; bright fragments at the locus apex (+/-0.1 min), one point per (run, peptide, ion), intensity-weighted; bins 100.0 Da wide, >=8 ions, MAD<=0.25 and neighbour gap<=0.15 to be used; rounds=1; DIAGNOSTIC per-charge curves, every charge present -- the excluded classes are kept here as the evidence for excluding them; NOT written to the axis, NOT used in quant
+charge_set	coherence	charges_present	mz	mz_lo	mz_hi	half_window_th	n_ions	shift_th	mad_th	se_th	used	veto_reason
+1	0.83333	1	217.08	140.0	240.0	50.0	108	-0.11782	0.04077	0.00392	yes	
+1	0.95395	1	294.14	240.0	340.0	50.0	304	-0.12937	0.03741	0.00215	yes	
+1	0.98016	1	381.18	340.0	440.0	50.0	252	-0.06692	0.03691	0.00233	yes	
+1	0.90717	1	482.21	440.0	540.0	50.0	237	-0.0355	0.04962	0.00322	yes	
+1	0.92636	1	587.34	540.0	640.0	50.0	258	-0.01214	0.04574	0.00285	yes	
+1	0.92032	1	703.29	640.0	740.0	50.0	251	-0.01	0.03524	0.00222	yes	
+1	0.97653	1	783.4	740.0	840.0	50.0	213	-0.00747	0.03726	0.00255	yes	
+1	0.98582	1	900.51	840.0	940.0	50.0	141	-0.01292	0.02444	0.00206	yes	
+1	0.97436	1	987.54	940.0	1040.0	50.0	78	-0.03011	0.03697	0.00419	yes	
+1	0.97222	1	1084.07	1040.0	1140.0	50.0	36	-0.04552	0.03237	0.0054	yes	
+1	1.0	1	1149.52	1140.0	1400.0	130.0	18	-0.08096	0.01148	0.00271	yes	
+2	0.69399	2	217.11	140.0	240.0	50.0	183	-0.07106	0.07708	0.0057	yes	
+2	0.64477	2	291.16	240.0	340.0	50.0	411	-0.07657	0.08905	0.00439	yes	
+2	0.79146	2	377.18	340.0	440.0	50.0	398	-0.07682	0.0547	0.00274	yes	
+2	0.725	2	470.22	440.0	540.0	50.0	280	-0.00832	0.07207	0.00431	yes	
+2	0.92308	2	588.3	540.0	640.0	50.0	91	-0.00243	0.04607	0.00483	yes	
+2	0.92105	2	669.6	640.0	740.0	50.0	38	-0.007	0.04272	0.00693	yes	

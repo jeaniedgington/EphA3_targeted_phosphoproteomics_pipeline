@@ -1,0 +1,29 @@
+# Runtime environment for this repository's analysis (stage 3).
+#
+# This is the COMPLETE requirement for everything in pipeline/ and tests/:
+# four packages. Versions are those the published numbers were computed with,
+# on the Ohio Supercomputer Center cluster.
+#
+#   conda env create -f environment.yml
+#   conda activate epha3-targeted
+#
+# NOT included, because stage 3 does not import them:
+#   * constellation  - needed only for stages 1-2 (conversion and XIC
+#                      extraction) and for rebuilding the Prosit cache that
+#                      this repository already ships. See docs/stages_1_2.md.
+#   * scipy          - not imported by any script here.
+#   * pandas         - deliberately unused; all tabular work is pyarrow +
+#                      numpy, so data stays Arrow-native.
+#
+# environment.full.yml is the complete frozen export of the cluster
+# environment the analysis ran in. It is larger than this file because that
+# environment also ran stages 1-2; use it only to reproduce that machine
+# exactly.
+name: epha3-targeted
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.13
+  - numpy=2.5.1
+  - pyarrow=25.0.0
+  - matplotlib=3.11.1

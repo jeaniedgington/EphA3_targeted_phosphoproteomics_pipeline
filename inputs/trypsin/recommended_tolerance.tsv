@@ -1,0 +1,4 @@
+# protease=trypsin; calibrants=9; production fragment charges=1+; bright fragments at the locus apex (+/-0.1 min), one point per (run, peptide, ion), intensity-weighted; bins 100.0 Da wide, >=8 ions, MAD<=0.25 and neighbour gap<=0.15 to be used; rounds=1
+level	charge_set	in_production	n_ions	n_knots_used	residual_median	residual_mad	p95_abs	p99_abs	supports_tolerance_da	within_target
+2	1	yes	1663	11	0.00044	0.02484	0.09642	0.28374	0.096	yes
+2	2	no	713	11	0.02458	0.06285	0.42152	0.47563	0.422	no

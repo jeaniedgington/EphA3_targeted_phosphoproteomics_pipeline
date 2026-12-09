@@ -1,0 +1,13 @@
+# Outputs are regenerable; the scripts and the curated inputs are not.
+outputs/
+*.pyc
+__pycache__/
+.ipynb_checkpoints/
+
+# Converted bundles and extracted traces are data, not code. They come from
+# PRIDE (see docs/stages_1_2.md) and must never be committed.
+bundles/
+extraction*/
+*.raw
+xic_trace.parquet
+peaks/
