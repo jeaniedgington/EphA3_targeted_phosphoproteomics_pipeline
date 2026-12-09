@@ -331,7 +331,8 @@ def predict_koina(modseqs: list[str], charges: list[int], *, model: str,
 
     THE ONE PLACE THIS PIPELINE NEEDS CONSTELLATION AT RUN TIME, and it is
     reached only when the prediction cache has to be rebuilt. The repository
-    ships `inputs/<protease>/prosit_cache.parquet`, so every other step --
+    ships `inputs/calibration/prosit_cache_<protease>.parquet`, so every
+    other step --
     and every number in the published tables -- runs with neither
     Constellation nor network access.
 
@@ -354,10 +355,12 @@ def predict_koina(modseqs: list[str], charges: list[int], *, model: str,
         raise SystemExit(
             f"error: rebuilding the Prosit cache needs the constellation "
             f"library and a reachable Koina server ({exc}).\n"
-            f"  This repository ships the prediction cache precisely so this "
-            f"step is not needed:\n"
-            f"  pass --cache inputs/<protease>/prosit_cache.parquet, or see "
-            f"docs/stages_1_2.md to install Constellation."
+            f"  This repository ships the prediction cache precisely so "
+            f"this step is not needed. Seed the project directory from "
+            f"inputs/ as README.md describes -- the cache is then found at "
+            f"<out-dir>/prosit_cache_<protease>.parquet and no Koina call "
+            f"is made. To rebuild it anyway, install Constellation (see "
+            f"docs/stages_1_2.md)."
         ) from exc
 
     cl = make_client(model, server=server)

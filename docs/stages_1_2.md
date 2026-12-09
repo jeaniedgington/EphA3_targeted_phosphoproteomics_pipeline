@@ -114,7 +114,22 @@ constellation massspec chromatogram extract \
   --no-drop-unmatched --claims --workers 8 --summary
 ```
 
-`<targets.parquet>` is `inputs/<protease>/targets.parquet` from this repository.
+`<targets.parquet>` is `inputs/targets_<protease>.parquet` from this repository.
+
+**Where the output must go.** Stage 3 looks for the traces at
+`<project>/extraction_cal/<protease>/xic_<timepoint>_rep<n>/xic_trace.parquet`,
+so with the default project directory that is:
+
+```
+outputs/extraction_cal/AspN/xic_noATP_rep1/xic_trace.parquet
+outputs/extraction_cal/AspN/xic_T0_rep1/xic_trace.parquet
+...                       trypsin/xic_30sec_rep1/...
+```
+
+The timepoint spellings differ between the two series (`30sec`/`90sec` for
+trypsin, `30s`/`90s` for AspN); use the ones in
+[samples.md](samples.md#acquisition). `--acquisition-id` was 101–118 for trypsin
+and 201–218 for AspN, in timepoint then replicate order.
 
 | flag | why |
 |---|---|

@@ -291,6 +291,17 @@ BOUNDARY_OVERRIDES: dict[tuple[str, str, int], dict] = {
 }
 
 
+def require(path: Path, produced_by: str) -> Path:
+    """A missing pipeline input is a message, not a traceback."""
+    if not path.exists():
+        raise SystemExit(
+            f"error: {path} not found.\n"
+            f"  It is produced by {produced_by}. Run that step first, or seed\n"
+            f"  the project directory from inputs/ as README.md describes."
+        )
+    return path
+
+
 def read_tsv(path: Path) -> list[dict]:
     if not path.exists():
         raise SystemExit(f"error: {path} not found.")
@@ -924,7 +935,8 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = base / prot
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    curated = read_tsv(proj / "scoring" / f"anchors_curated_{prot}.tsv")
+    curated = read_tsv(require(proj / "scoring" / f"anchors_curated_{prot}.tsv",
+                               "pipeline/05_curate_anchors.py (and ships in inputs/)"))
     targets, meta = {}, {}
     for r in curated:
         if r["verdict"].strip() not in ("accept", "override"):

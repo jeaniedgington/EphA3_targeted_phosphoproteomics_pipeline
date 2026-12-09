@@ -92,6 +92,17 @@ PROJECT = Path(os.environ.get("EPHA3_PROJECT") or REPO / "outputs")
 TP_ORDER = ["noATP", "T0", "30sec", "30s", "90sec", "90s", "6min", "60min"]
 
 
+def require(path: Path, produced_by: str) -> Path:
+    """A missing pipeline input is a message, not a traceback."""
+    if not path.exists():
+        raise SystemExit(
+            f"error: {path} not found.\n"
+            f"  It is produced by {produced_by}. Run that step first, or seed\n"
+            f"  the project directory from inputs/ as README.md describes."
+        )
+    return path
+
+
 def read_tsv(path: Path) -> list[dict]:
     lines = [l for l in path.read_text().splitlines() if not l.startswith("#")]
     return list(csv.DictReader(lines, delimiter="\t"))
@@ -378,7 +389,8 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = Path(a.out_dir) if a.out_dir else proj / "rt_alignment"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    curated = read_tsv(proj / "scoring" / f"anchors_curated_{prot}.tsv")
+    curated = read_tsv(require(proj / "scoring" / f"anchors_curated_{prot}.tsv",
+                               "pipeline/05_curate_anchors.py (and ships in inputs/)"))
     usable = {(r["modified_sequence"], int(r["precursor_charge"])):
               float(r["anchor_rt_min"])
               for r in curated
@@ -390,7 +402,8 @@ def main(argv: list[str] | None = None) -> int:
                for r in curated
                if r.get("focused_integration", "").strip() == "yes"}
     qi: dict = {}
-    for r in read_tsv(proj / "scoring" / f"scores_{prot}.tsv"):
+    for r in read_tsv(require(proj / "scoring" / f"scores_{prot}.tsv",
+                              "pipeline/04_score_targets.py")):
         k = (r["modified_sequence"], int(r["precursor_charge"]))
         if k in usable and k not in qi and r["quant_ions"].strip():
             qi[k] = r["quant_ions"].strip()

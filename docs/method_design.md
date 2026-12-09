@@ -3,7 +3,7 @@
 A targeted method measures only what its inclusion list asks for, so the list is
 the single most consequential choice in the experiment. This document says how
 the lists were arrived at. The lists themselves ship as
-`inputs/<protease>/targets.parquet`; the script that generated them belongs to
+`inputs/targets_<protease>.parquet`; the script that generated them belongs to
 the preparatory work and is not part of this pipeline.
 
 ## The site space
@@ -114,7 +114,7 @@ Stated so that a reader can see where an entry came from:
 
 ## Both charge states of the Y602 phosphopeptide were acquired
 
-`inputs/AspN/targets.parquet` carries `DPHTY[UNIMOD:21]E` — the Y602
+`inputs/targets_AspN.parquet` carries `DPHTY[UNIMOD:21]E` — the Y602
 phosphopeptide — at **two charge states, 1+ (*m/z* 841.276) and 2+
 (*m/z* 421.142)**, and both reach the production tables.
 
