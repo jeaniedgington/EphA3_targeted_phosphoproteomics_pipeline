@@ -1,97 +1,21 @@
 #!/usr/bin/env python3
-"""09_normalize_quant.py -- normalise the EphA3 time-course quant on
-the construct's own tyrosine-free peptides, split by cysteine.
+"""The normalised quantification tables -- the final output of the pipeline.
 
-THE STRATEGY, AND WHY IT IS THE RIGHT SHAPE
-===========================================
-EphA3 is a tyrosine kinase, so the assumption is that over the time course
-the construct's TYROSINE-FREE peptides do not change: there is no residue
-in them for the kinase to act on. They are therefore a reference for how
-much EphA3 was loaded, measured on EphA3 itself rather than on a carrier
-protein. That matters here -- the albumin carrier and the construct were
-measured to disagree by a median 1.32x (trypsin) / 1.63x (AspN) per run,
-so a carrier-based factor would import a protein that is not the analyte.
+Step 9. Median-of-ratios normalisation on the construct's own tyrosine-free
+unmodified peptides, split into cysteine-containing and cysteine-free classes
+so each target is normalised by its own class. A reference class with fewer
+than --min-class-n members is reported rather than used silently, and
+--cys-fallback substitutes the other class without a code change.
 
-The reference is split into TWO CLASSES, and each target is normalised by
-its OWN class:
+Reads   <project>/quant/quant_raw_<protease>.tsv
+        <project>/quant/quant_key_<protease>.tsv
+Writes  <project>/quant/norm_raw_<protease>.tsv        <- the final table
+        <project>/quant/norm_timepoint_, norm_factors_,
+        norm_cv_comparison_<protease>.tsv, normalization_<protease>.png
 
-    cysteine-containing, tyrosine-free, construct, unmodified
-    cysteine-free,       tyrosine-free, construct, unmodified
-
-Cysteine peptides carry an extra, independent source of run-to-run
-variation: the efficiency of reduction and carbamidomethylation. A
-Cys-bearing target shares that with the Cys reference and not with the
-Cys-free one. Splitting therefore corrects load and alkylation at once,
-and the gap between the two factors MEASURES the alkylation effect rather
-than absorbing it silently.
-
-WHICH TARGETS DEPEND ON WHICH CLASS
-===================================
-On these two series the split is not academic:
-
-    EIFTGVEY[p]SSC[cam]DTIAK  (pY937)   -> CYS class
-    EIFTGVEYSSC[cam]DTIAK     (partner) -> CYS class
-    VLEDDPEAAY[p]TTR / partner          -> Cys-free class
-    DPHTY[p]E 1+/2+ / DPHTYE (Y602)     -> Cys-free class
-
-So the Cys class carries pY937, which is also the weakest signal in either
-series. The Y602 story does not touch it.
-
-A MEASURED LIMITATION, SURFACED NOT HIDDEN
-==========================================
-The AspN Cys class has exactly **one** member, `DLAARNILINSNLVC[cam]KVS`,
-and that peptide has the worst replicate CV in the series (97 %). A
-one-peptide reference does not average anything: it transfers its own
-noise onto every Cys target it normalises. On AspN nothing of interest is
-a Cys target, so this costs nothing there -- but the script refuses to
-pretend. Any class with fewer than `--min-class-n` members is reported,
-and `--cys-fallback noncys` substitutes the Cys-free factor so the
-alternative is one flag away rather than a code change.
-
-THE FACTOR
-==========
-Median-of-ratios, the standard robust estimator:
-
-    factor(run, class) = median over reference peptides in that class of
-                         log2( area(pep, run) / median over runs of area(pep) )
-
-    normalised area = raw area / 2 ** factor(run, class of that target)
-
-A median over peptides, so one badly behaved reference cannot carry a run.
-log2 of a ratio to each peptide's OWN cross-run median, so an abundant and
-a faint reference contribute equally. Because every peptide is referenced
-to its own median, the factors centre near zero across runs and normalised
-areas stay on the raw count scale -- they remain readable as areas.
-
-THE TEST OF WHETHER IT WORKED
-=============================
-Normalisation is a claim that some of the run-to-run spread is technical.
-If the claim is right, the WITHIN-TIMEPOINT replicate CV falls, because
-the three prep replicates of one timepoint should agree. If the CV rises,
-the reference is injecting more noise than it removes and the
-normalisation is making things worse. That comparison -- per (entry,
-timepoint), raw CV against normalised CV -- is the decisive output here,
-and it is reported before any normalised number is used.
-
-Note the replicates are PREP replicates (one quenched reaction split
-across three S-traps), so this tests removal of preparation and
-instrument variation, which is exactly what a load factor should remove.
-
-INPUT  : quant/quant_raw_<prot>.tsv, quant/quant_key_<prot>.tsv
-         (from 08_quant_table.py)
-OUTPUT -> quant/
-    norm_factors_<prot>.tsv      the two factors per run, and their gap
-    norm_raw_<prot>.tsv          WIDE normalised areas, entry x run
-    norm_timepoint_<prot>.tsv    normalised timepoint medians + CV
-    norm_cv_comparison_<prot>.tsv  raw CV vs normalised CV, per entry x timepoint
-    normalization_<prot>.png     factors per run, CV before/after, key curves
-
-USAGE
-=====
-    python -I pipeline/09_normalize_quant.py --protease trypsin
-    python -I pipeline/09_normalize_quant.py --protease AspN
-    python -I pipeline/09_normalize_quant.py --protease AspN --cys-fallback noncys
-    python -I pipeline/09_normalize_quant.py --self-test
+Usage
+-----
+    python pipeline/09_normalize_quant.py --protease trypsin
 """
 from __future__ import annotations
 

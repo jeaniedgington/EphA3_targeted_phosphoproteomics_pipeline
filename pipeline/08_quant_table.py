@@ -1,74 +1,18 @@
 #!/usr/bin/env python3
-"""08_quant_table.py -- the raw quant table for the EphA3 phospho
-time courses, plus the diagnostics a normalisation decision needs.
+"""The raw quantification tables.
 
-THE QUESTION THIS ANSWERS
-=========================
-What is the integrated area of every target in every run, in one table
-you can read, and what does the run-to-run structure of those areas look
-like before anything is normalised?
+Step 8. Pivots the integrated areas into one row per peptidoform and one
+column per run, with a peptide key and per-run diagnostics. Areas are
+intensity x seconds, as integrated; nothing is normalised here.
 
-NOTHING HERE IS NORMALISED. That is deliberate and is the whole point:
-the normalisation procedure is still under discussion, and a table that
-has already been divided by something cannot inform that discussion. The
-areas are exactly `final_area` from `integration_review`, which is the
-signed trapezoid over the production window with NO background
-subtraction (see 07_integrate.py). The normalisation diagnostics go
-in their own file and are descriptive only.
+Reads   <project>/integration_review/<protease>/integration_areas_<p>.tsv
+        <project>/integration_review/<protease>/integration_worksheet_<p>.tsv
+Writes  <project>/quant/quant_raw_<protease>.tsv, quant_timepoint_,
+        quant_key_, run_diagnostics_<protease>.tsv
 
-INPUTS -- both written by 07_integrate.py
-======================================================
-    integration_review/<prot>/integration_areas_<prot>.tsv   one row per (entry, run)
-    integration_review/<prot>/integration_worksheet_<prot>.tsv   one row per entry
-
-OUTPUTS -> quant/
-=================
-    quant_raw_<prot>.tsv          WIDE: one row per (peptidoform, charge),
-                                  one column per run, in timepoint order
-    quant_timepoint_<prot>.tsv    WIDE: median over the 3 prep replicates
-                                  per timepoint, with the CV beside each
-    quant_key_<prot>.tsv          per-entry key: protein, sequence classes,
-                                  window, ion set, production_ready, QC
-    run_diagnostics_<prot>.tsv    the normalisation diagnostic -- per run,
-                                  how far its areas sit from each entry's
-                                  cross-run median, split several ways
-
-WHY THE RUN DIAGNOSTIC IS SHAPED THE WAY IT IS
-==============================================
-The obvious normaliser is one factor per run: divide every area in a run
-by that run's median ratio to the cross-run median. That is what the
-original plan (section 9) proposed, and it does not work here -- the run
-effect is RT-DEPENDENT. On the trypsin series the late/early load ratio
-spans 0.20 to 2.26, so a single factor per run is right in the middle of
-the gradient and wrong at both ends. The same shape of problem already
-cost one result: aligning retention on late normalisers walked the 9.7 min
-pY window off its peak.
-
-So the diagnostic reports the per-run factor computed SEVERAL ways -- all
-entries, BSA only, construct-unmodified only, early-eluting only,
-late-eluting only -- and the EARLY MINUS LATE discrepancy beside them. If
-that discrepancy is small the simple factor is defensible; if it is large,
-it quantifies exactly how wrong a single factor would be. It is reported,
-never applied.
-
-Replicates are PREP replicates (one quenched reaction split across three
-S-traps), so their spread is preparation + instrument variation, not
-biological error. Do not present it as biological error.
-
-PROTEIN ASSIGNMENT
-==================
-Hardcoded in `PROTEIN`, derived once from the FragPipe `peptide.tsv`
-`Entry Name` column of the 260908 multi-protease searches
-(`trypsin_DDA/`, `AspN_DDA/`) -- not from recall and not from a sequence
-heuristic. Two proteins are present: the FKBP-EphA3 fusion construct and
-bovine albumin (the carrier). An unlisted peptide is reported as
-`unassigned` and counted, never silently bucketed.
-
-USAGE
-=====
-    python -I pipeline/08_quant_table.py --protease trypsin
-    python -I pipeline/08_quant_table.py --protease AspN
-    python -I pipeline/08_quant_table.py --self-test
+Usage
+-----
+    python pipeline/08_quant_table.py --protease trypsin
 """
 from __future__ import annotations
 

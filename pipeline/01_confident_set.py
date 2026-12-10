@@ -1,87 +1,19 @@
 #!/usr/bin/env python
-"""Which peptides are confidently present, judged WITHOUT any prediction?
+"""Which peptides are confidently present, judged without any prediction?
 
-Step 1 of the EphA3 phospho time-course pipeline. Its output is the substrate
-every calibration is fitted on:
-fragment m/z knots, the Prosit NCE offset, and the retention-time consensus.
+Step 1. Finds co-eluting features in the wide uncentred extraction and keeps
+the entries reproducible across runs, giving a prediction-free calibrant set
+for steps 02 and 03.
 
-WHY THIS IS PREDICTION-FREE
----------------------------
-Scoring normally leans on cosine against a predicted spectrum. Cosine needs a
-Prosit NCE, and the NCE is itself one of the things being calibrated -- so
-scoring this pass with an inherited NCE would bake in the assumption under test.
-These metrics need no prediction at all:
+Reads   <project>/extraction_tol0p5/<protease>/xic_*/xic_trace.parquet
+Writes  <project>/calibration/confident_set_<protease>.tsv
+        <project>/calibration/exclusions_<protease>.tsv
+        <project>/calibration/pass1_detail_<protease>.tsv
 
-    n_channels_over_bg   fragment channels whose in-window apex clears
-                         `--over-bg-factor` x the 99th percentile of that
-                         channel's OWN intensities outside the window
-    apex_spread_s        max - min apex RT among those channels. Genuine loci
-                         measured at 1.6-8.0 s; decoys at 6.4-54.4 s. This is
-                         the criterion that rejected the 49.7-54.4 min DPHTYE
-                         artifact, which correlation alone passed.
-    snr_run              in-window apex of the summed trace / its own 99th
-                         percentile outside the window
-    n_runs_agreeing      runs whose best candidate falls within
-                         `--rt-tol-min` of the cross-run consensus
-
-BACKGROUND IS A PERCENTILE, NOT A MEDIAN -- AND THAT MATTERS
-------------------------------------------------------------
-The first version of this script used 5x the channel's run-MEDIAN as the
-background. The extraction is all-RT, so most of a target's scans are empty, the
-median is 0, and `max(median, 1)` collapsed the threshold to an absolute 5
-counts, which anything clears. Every channel "passed" in every run: median
-channels-over-background came out at 12-67 of ~40, and snr values reached 12,686
-because the denominator was 1. The confident set it produced was junk -- it put
-unmodified DPHTYE at 16.8 min (it is at 11.5), its phospho form at 11.9 (9.69),
-and several trypsin peptides at 59.1 min, which is the wash.
-
-The 99th percentile of a channel's own out-of-window intensities cannot go
-degenerate the same way, is scale-free, and needs no tuned absolute floor --
-only `--min-apex` as a guard against a channel that is genuinely empty outside
-the window passing on a handful of counts.
-
-CROSS-RUN AGREEMENT IS A GATE, NOT A FOOTNOTE
----------------------------------------------
-The same first version computed the across-run RT spread and then only reported
-it -- while admitting peptides whose "detections" scattered over 20-47 minutes.
-A peptide run on a fixed method elutes in the same place every time, to well
-inside a minute (measured drift across these series: -0.175 to +0.71 min). So
-candidates are now clustered ACROSS runs and a peptide enters the confident set
-only when `--min-runs` runs agree to within `--rt-tol-min`. This is the most
-specific prediction-free evidence available and it costs nothing.
-
-AND WHY THE PRECURSOR ENVELOPE IS *NOT* USED HERE
--------------------------------------------------
-The envelope (M/M+1/M+2) is a good criterion and is used in pass 2 -- but it
-cannot be used on this input. The interim extraction is +/-0.5 Da, which is
-wider than the isotope spacing at charge >=2 (1.00336/z = 0.502 at 2+, 0.334 at
-3+), so a precursor's own isotope channels overlap and a channel whose isotope is
-absent is filled by its neighbour. Measured in point_claims.parquet: 85% of
-multiply-claimed peaks (trypsin) and 97% (AspN) are one target's own isotope
-channels. The envelope is therefore the single metric this artifact destroys.
-It is computed and reported below for the record, with `envelope_trusted=no`,
-and it is NOT gated on.
-
-NO MASS FILTER, DELIBERATELY
-----------------------------
-A fragment channel can clear background on a pure noise peak. The protection is
-co-elution, not mass: background peaks do not peak together across five channels
-inside 12 s. Leaving the mass filter out keeps this pass free of the calibration
-it is meant to produce -- the disjointness rule stated below. Median mass
-deviation is reported per candidate, never gated on.
-
-CANDIDATE SEARCH
-----------------
-The extraction is all-RT (no --rt-window), so the peak must be found rather than
-assumed. The summed fragment trace is smoothed, its top `--n-candidates` maxima
-at least `--min-separation-min` apart are taken, each is scored, and the best is
-reported -- so a target whose global maximum is an interferent can still be found
-at its real peak.
-
-Self-contained single file. Reads bundles' extracted traces only;
-no Constellation import.
+Usage
+-----
+    python pipeline/01_confident_set.py --protease trypsin
 """
-
 from __future__ import annotations
 
 import argparse
@@ -309,7 +241,8 @@ def score_target(d: dict[str, np.ndarray], rows: np.ndarray, args) -> list[dict]
         s_bg = float(np.percentile(summed[outside], args.bg_percentile))
         snr = float(summed[in_win].max() / max(s_bg, 1.0))
 
-        # reported, never gated on (disjointness rule; see the docstring)
+        # reported, never gated on: selection criteria stay disjoint from
+        # the calibrated quantity
         e_sub = emat[:, in_win]
         bright = sub >= thresh[:, None]
         dev = float(np.nanmedian(e_sub[bright])) if bright.any() else float("nan")
@@ -325,7 +258,7 @@ def score_target(d: dict[str, np.ndarray], rows: np.ndarray, args) -> list[dict]
             summed_bg=round(s_bg, 2),
         ))
 
-    # envelope, reported with envelope_trusted=no (see module docstring)
+    # envelope, reported with envelope_trusted=no rather than dropped
     env = {"env_m0": None, "env_m1": None, "env_m2": None}
     if ms1.size and results:
         rt1 = d["rt"][ms1] / 60.0
@@ -372,8 +305,10 @@ def main(argv=None) -> int:
     p.add_argument("--over-bg-factor", type=float, default=5.0)
     p.add_argument("--bg-percentile", type=float, default=99.0,
                    help="percentile of a channel's out-of-window intensities used "
-                        "as its background (default 99). NOT a median -- see the "
-                        "module docstring for why that failed")
+                        "as its background (default 99). NOT a median: most "
+                        "scans in an all-RT extraction are empty, so a median "
+                        "is zero and every channel looks infinitely over "
+                        "background")
     p.add_argument("--bg-exclude-min", type=float, default=1.0,
                    help="scans within this of the candidate are excluded from its "
                         "own background estimate, minutes")

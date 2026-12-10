@@ -127,9 +127,9 @@ outputs/extraction_cal/AspN/xic_T0_rep1/xic_trace.parquet
 ```
 
 The timepoint spellings differ between the two series (`30sec`/`90sec` for
-trypsin, `30s`/`90s` for AspN); use the ones in
-[samples.md](samples.md#acquisition). `--acquisition-id` was 101–118 for trypsin
-and 201–218 for AspN, in timepoint then replicate order.
+trypsin, `30s`/`90s` for AspN); the directory names above are authoritative.
+`--acquisition-id` was 101–118 for trypsin and 201–218 for AspN, in timepoint
+then replicate order.
 
 | flag | why |
 |---|---|

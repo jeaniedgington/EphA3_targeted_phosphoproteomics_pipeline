@@ -1,133 +1,24 @@
 #!/usr/bin/env python3
-"""Is each target actually there, and where? -- 261202 EphA3 time courses.
+"""Is each target present, and where?
 
-THE QUESTION
-------------
-For every entry in both isolation lists, in every run: find the best candidate
-feature, then judge it. Produces a provisional identification tier and -- the
-real deliverable -- `anchors_proposed_<prot>.tsv`, the RT proposal that the
-curation gate then overrides for the peptides of interest.
+Step 4. Scores every inclusion-list entry per run on co-elution, spectral
+cosine against Prosit, MS1-MS2 correlation, calibrated mass error and peak
+width, and proposes a retention anchor per entry. Per-criterion metrics only:
+no composite score is formed.
 
-This script DECIDES NOTHING FINAL. Its RTs are proposals. The peptides of
-interest get hand-pinned afterwards precisely because an automated apex search
-is known to wander onto interferents here: unmodified DPHTYE has been assigned
-in turn to 9.7, 11.5, 13.4 and 45.05 min across this project's history.
-
-CO-ELUTION FIRST, THEN JUDGE THE SPECTRUM
------------------------------------------
-The peak is located by **co-elution of the quant channels**, and only then is
-its spectrum scored. The reverse order -- score every scan and take the best
-cosine -- has already failed on this data: a one-ion feature scoring cosine
-0.947 outranked real peaks.
-
-The engine (`rolling_median_corr` / `consensus` / `features` /
-`coelution_bounds`) is **duplicated from the co-elution engine of the
-companion DIA analysis**, under the one-file rule. One adaptation:
-that script builds XICs from raw peaks, whereas here the calibrated extraction
-already provides per-channel traces, so `build_xic` is not needed.
-
-Two properties of that engine carry over and matter:
-
-  * **Co-elution is evaluated only at peaks in the consensus trace, never free
-    across the gradient.** Free-running, the boxcar median saturates: measured
-    on 20 accepted precursors and 117 BSA pY false positives, max co-elution
-    anywhere was ~0.99 for BOTH groups at every window from 10-60 s, because a
-    short window on a monotonic rise correlates near-perfectly. Evaluated at
-    consensus peaks the same measure separates them (0.987 vs 0.876), and a
-    0.90 cut keeps 19/20 accepted while removing 74 of 117 false positives.
-  * **The consensus trace is the median of SELF-NORMALISED channels**, so every
-    fragment gets one vote on where the peak is. Without that a single dominant
-    interferent defines the peak position for the whole ladder.
-
-THE CORRELATION WINDOW, AND WHY IT IS NOT TUNED
------------------------------------------------
-Chromatography here is narrow: ~5.7 s FWHM at a ~1.6 s MS2 interval per target
-(measured), so only ~3-4 scans span the FWHM and a correlation window much
-wider than the peak dilutes r with flanking baseline.
-
-Measured 3 Dec 2026 on one AspN run, window 8 / 10 / 14 / 20 s at threshold
-0.90 -- the sound entries are **insensitive**, finding the same apex at every
-setting, and it matches their prediction-free consensus RT:
-
-    DMGYVHR    2+   15.97 at all four widths   (consensus 15.91)
-    DETYVPKAF  1+   38.65 at all four widths   (consensus 39.08)
-    DFGLSRVLE  2+   50.27 at all four widths   (consensus 50.38)
-
-`DPHTYE` 2+ is the opposite: it returns a *different* apex at nearly every
-setting -- 11.67, 12.05, 13.54, 16.79, 37.24 across the window/threshold grid.
-Its own documented history is the same (9.7, 11.5, 13.4, 45.05 min across this
-project), and the hand-resolved answer is ~11.5 min.
-
-**The window is therefore left at its chromatographically justified default and
-NOT tuned.** Tuning a global parameter until one peptide returns the answer
-already believed is how the earlier retractions happened; and since the sound
-entries are insensitive, no setting is better evidenced than another. The
-correct response to DPHTYE is the curation gate, not a parameter.
-
-Worth recording: the 13.59 min DPHTYE feature -- the one that captured
-prediction-free pass 1 -- **co-elutes at only 0.43-0.66** and is rejected by the
-0.90 threshold. Co-elution independently declines the feature the envelope
-metric separately diagnosed as an interferent.
-
-THE METRIC PANEL -- reported and gated SEPARATELY, never composited
--------------------------------------------------------------------
-A weighted composite is what let a cosine-0.947 one-ion feature outrank a real
-peak. Every criterion stands alone and `failing_criteria` names the ones that
-failed, so a rejection is always attributable.
-
-  n_channels_over_bg  channels whose in-window apex exceeds `--over-bg` x that
-                      channel's own run-median.          gate >= 4
-  cosine              against Prosit at the DERIVED NCE (read from
-                      nce_offset_<prot>.tsv, never retyped).
-                                                         gate >= 0.70
-  cosine_ceiling      the largest cosine a PURE SINGLE-CHANNEL spectrum can
-                      score against this target's own prediction. Closed form:
-                      max_i(p_i) / ||p||. A cosine threshold is meaningless
-                      until it beats this -- measured elsewhere, a lone channel
-                      scores 0.975 against a y1-dominated DPHTYE reference.
-                                                         gate cosine > ceiling
-  apex_spread_s       max - min apex RT across the channels over background.
-                      Genuine loci measured 1.6-8.0 s; decoys 6.4-54.4 s, and
-                      correlation alone passed those decoys.
-                                                         gate <= 12 s
-  frag_mass_dev_da    median CALIBRATED fragment mass deviation in-window.
-                                                         gate |dev| <= 0.06
-  prec_envelope_m0    observed M+0 share of M..M+2 on the co-eluting portion.
-                      Reported, not gated -- see below.
-  snr_run             in-window apex of the summed trace / its run-median.
-                                                         gate >= 5
-
-`frag_mass_dev_da` is **not** tautological here even though the extraction
-window is +/-0.15 Da. Calibration centred the real 1+ population on zero
-(measured: median within 0.02 Da of zero in all 36 runs, MAD 0.031-0.054), so
-0.06 is about 2 MAD for a real peptide while the window still has room out to
-0.15 for something that is not. Before calibration this gate would have been
-worthless; after it, it is the cleanest single discriminator available.
-
-`prec_envelope_m0` is **reported, not gated**. It is the metric that exposed
-the 13.4 min DPHTYE interferent (M+0 was 0.00-0.05 in all 18 runs), but it is
-measured on the co-eluting portion rather than the window maximum -- a
-displaced M+2 spike 0.2 min away dominates the window-max version, which is
-exactly the error that misled an earlier pass. Many entries here are too dim
-for a reliable MS1 envelope, so it informs curation rather than gating.
-
-TIERS ARE PROVISIONAL
----------------------
-  tier 1  every gate passes in >= `--min-runs` runs
-  tier 2  exactly one gate fails
-  tier 3  two gates fail
-  tier 4  three or more fail, or no feature found at all
-
-Tier is a sorting aid for the vetting panels, not a verdict.
-
-Self-contained single file.
+Reads   <project>/extraction_cal/<protease>/xic_*/xic_trace.parquet
+        <project>/calibration/nce_offset_<protease>.tsv
+        <project>/calibration/prosit_cache_<protease>.parquet
+        <bundles>/<run>/scan_metadata.parquet
+Writes  <project>/scoring/scores_<protease>.tsv
+        <project>/scoring/anchors_proposed_<protease>.tsv (+ .sha256)
+        <project>/scoring/identifications_<protease>.tsv
+        <project>/scoring/scoring_parameters_<protease>.json
 
 Usage
 -----
     python pipeline/04_score_targets.py --protease trypsin
-    python pipeline/04_score_targets.py --protease AspN
 """
-
 from __future__ import annotations
 
 import argparse
@@ -256,8 +147,8 @@ def consensus(X: np.ndarray) -> np.ndarray:
 def features(coel, cons, rt_min, thresh, min_sep_min=0.25, cap=MAX_FEATURES):
     """Co-elution maxima anchored to real peaks in the consensus trace.
 
-    Anchoring is what makes `thresh` mean anything -- see the module docstring
-    for the measurement. DUPLICATED to keep this file self-contained.
+    Anchoring is what makes `thresh` mean anything: without it a maximum can
+    sit on noise. DUPLICATED to keep this file self-contained.
     """
     med = float(np.median(cons))
     mad = float(np.median(np.abs(cons - med))) + 1e-12

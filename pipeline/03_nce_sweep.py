@@ -1,126 +1,23 @@
 #!/usr/bin/env python3
-"""Which Prosit NCE reproduces these spectra? -- 261202 EphA3 time courses.
+"""Which Prosit collision energy reproduces these spectra?
 
-THE QUESTION
-------------
-Prosit's `collision_energies` input is a model coordinate, not the
-instrument's setting. Downstream we use the prediction for three things:
+Step 3. Sweeps Prosit NCE against the confident set's observed spectra and
+writes the offset from the instrument setting that scoring then applies.
+Predictions are served from the cached table; Koina is contacted only for
+combinations absent from it.
 
-  1. which fragments make the quant ion set (top-N predicted),
-  2. cosine as identity evidence at the curation gate,
-  3. the predicted side of the butterfly figures.
-
-All three degrade if the NCE is wrong, so it gets measured here rather than
-inherited.
-
-WHAT WAS INHERITED, AND WHY IT IS NOT TRUSTED
----------------------------------------------
-The earlier scripts used `NCE 27` = instrument 24 + 3, where the `+3` was an
-**argparse default** citing an earlier instrument-characterisation result,
-which establishes only that the
-offset is approximately constant over the acquired range and says to read the
-specific offset off its heat-map; it never asserts +3, and +3 was read at
-instrument NCE **30**. Both production series here ran instrument NCE **24**
-(measured: `hcd_energy` is a single value 24.0 on every MS2 scan of both, HCD,
-no stepping). So the inherited number was never checked at the energy we used.
-
-THE SUBSTRATE -- AND WHY IT IS THE CALIBRATION SET
---------------------------------------------------
-Scoring a prediction against an observed spectrum needs to know *where* the
-peptide elutes. Retention-time alignment is a LATER step, so using a
-prediction-derived apex here would be circular.
-
-The fit therefore runs on exactly the **9 prediction-free confident entries
-per protease** that the m/z calibration used (`in_confident_set == yes` in
-`confident_set_<prot>.tsv`). That set was selected on channel count over
-background, apex spread, S/N and cross-run RT clustering -- **never on cosine
-and never on mass deviation**. So no prediction picks the data its own fit is
-scored on. Nine peptides is thin for a curve but ample for one scalar.
-
-Two consequences of that choice, both real and both recorded rather than
-hidden:
-
-  * **Every confident entry is an unmodified, Cys-free peptide** (verified:
-    no `UNIMOD:21`, no `UNIMOD:4` in either list). So the NCE is fitted
-    without any phospho or carbamidomethyl peptide, then applied to both.
-    This is the disjointness we want for pY -- pY is the measurement the
-    calibration serves -- but it does mean the fit has not been tested on a
-    modified ladder.
-  * **DPHTYE is not in the AspN confident set** (barred by
-    `CALIBRATION_EXCLUDE`: prediction-free pass 1 locks onto its 13.59 min
-    interferent). DPHTYE is the Y602 peptide and the only entry on the narrow
-    acquisition range, so the chosen NCE is *extrapolated* onto the single
-    most important peptide in the series. Flagged in the output.
-
-THE ACQUIRED-RANGE GATE -- the one that would silently bias the fit
-------------------------------------------------------------------
-Raising NCE shifts predicted intensity toward smaller fragments. If cosine is
-scored against predicted ions that the instrument could not physically have
-recorded, the sweep picks an NCE that compensates for missing-by-design ions
-instead of measuring the energy.
-
-The ranges are **parsed from `filter_string`, never assumed**, and they are
-not uniform:
-
-  trypsin  200-1500 m/z   all 30 entries
-  AspN     200-1500 m/z   21 entries
-  AspN     140- 850 m/z    3 entries -- DPHTYE 2+, pY-DPHTYE 2+, pY-DPHTYE 1+
-
-That narrow method exists because DPHTYE's y1 sits at **148.06 m/z**, below
-the 200 floor every other entry uses, and y1 carries the bulk of its signal.
-So for DPHTYE the 200-1500 assumption would discard its dominant ion, and for
-everything else a 140 floor would invent ions that were never scanned.
-
-Every predicted ion is therefore gated by **that entry's own** acquired
-range before the cosine is taken.
-
-THE SCORING VECTOR
-------------------
-A **fixed** ion set, not "top-N predicted": all b/y 1+ ladder positions the
-extractor produced for that entry, filtered to the acquired range. If the ion
-set moved with NCE, the sweep would be comparing vectors of different
-dimensionality across its own x-axis, which is not a comparison.
-
-  observed[channel]  = mean(intensity in +/-RT_WINDOW of the consensus apex)
-                       - median(intensity outside +/-BG_EXCLUDE)   [clipped >=0]
-  predicted[channel] = Prosit intensity at this NCE, 0 if not returned
-
-Cosine is scale-invariant, so the mean-vs-sum choice is immaterial; the
-background term is per channel and scan-count-matched, which is why it is a
-mean minus a median rather than a sum minus a sum.
-
-Cosine is computed per (entry, run), reduced to a per-entry median over the 18
-runs, then to a median over the 9 entries. Per-run-then-median rather than one
-pooled spectrum so a single bright run cannot set the answer, and so run
-scatter is observable.
-
-DOES IT CHANGE ANYTHING? (`top6_sensitivity_<prot>.tsv`)
---------------------------------------------------------
-The sweep is only worth its complexity if it moves a decision. So the script
-also predicts **every** target at the chosen NCE and at the inherited 27, and
-counts how many entries' top-6 in-range ion set actually differs. If that
-count is ~0, the honest conclusion is that the inherited number was harmless,
-and the output says so rather than implying a fix.
-
-NOT DONE HERE, DELIBERATELY
----------------------------
-The 261124 AspN runs carry the DPHTYE family at HCD 24/30/36 and would give an
-independent slope check. **They are not production runs and are deliberately
-not extracted into this analysis** (user's instruction, 3 Dec 2026), so no
-external check on the NCE axis exists. Stated as a limitation.
-
-Self-contained single file. Reads the calibrated extraction and
-the bundles' scan metadata; the only Constellation coupling is the Koina
-client (a library import, since the CLI's `predict-library` emits a library
-rather than a per-NCE sweep).
+Reads   <project>/extraction_cal/<protease>/xic_*/xic_trace.parquet
+        <project>/calibration/confident_set_<protease>.tsv
+        <project>/calibration/prosit_cache_<protease>.parquet
+Writes  <project>/calibration/nce_offset_<protease>.tsv, nce_sweep_,
+        nce_detail_, top6_sensitivity_, nce_parameters_<protease>.json,
+        prosit_cache_<protease>.parquet
 
 Usage
 -----
     python pipeline/03_nce_sweep.py --protease trypsin
-    python pipeline/03_nce_sweep.py --protease AspN
-    python pipeline/03_nce_sweep.py --plot-only          # combined figure
+    python pipeline/03_nce_sweep.py --plot-only
 """
-
 from __future__ import annotations
 
 import argparse

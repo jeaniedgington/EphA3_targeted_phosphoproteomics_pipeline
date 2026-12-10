@@ -1,148 +1,21 @@
-"""How reproducible is every quantified peptide, and why is the BSA carrier not corrected?
+"""Reproducibility of the quantification: within-timepoint and across-run CV.
 
-THE QUESTION
-============
-Two different %CVs have been quoted for these time courses and they answer
-different questions. Quoting the wrong one overstates or understates the assay,
-so this script computes both for every peptide, side by side, in one table --
-and then explains the one peptide class that normalisation does not improve.
+Reports per peptide the CV over the three preparation replicates of one
+timepoint (median across timepoints) and the CV over all runs, raw and
+normalised, plus a carrier check comparing the BSA and construct per-run load
+profiles. Runs held out of an analysis are reported, never dropped silently.
 
-  WITHIN-TIMEPOINT   sample SD over the THREE prep replicates of one timepoint,
-                     then the MEDIAN over the six timepoints. Isolates prep + LC
-                     noise. Carries NO information about drift across the
-                     two-hour acquisition. Written per (peptide, timepoint)
-                     by `09_normalize_quant.py` into
-                     `norm_cv_comparison_*.tsv`; the median over timepoints is
-                     taken here so the two statistics sit together.
+Reads   <project>/quant/quant_raw_<p>.tsv, quant_key_, norm_raw_,
+        norm_cv_comparison_<p>.tsv
+        <project>/FKBP_EphA3.fasta, else <repo>/inputs/FKBP_EphA3.fasta
+Writes  <project>/quant/cv_summary_all.tsv, carrier_check.tsv, csv/
 
-  ACROSS-RUN         sample SD over ALL runs pooled. For a peptide that does not
-                     change over the time course there is no biology in this
-                     number, so it is the TOTAL assay reproducibility: prep + LC
-                     + column drift + any load change the normalisation failed
-                     to remove. It should be WORSE than the within-timepoint
-                     figure, because it adds two hours of drift and six times
-                     the load variation.
-
-                     MEASURED: it is not worse. Construct peptides that do not
-                     change read 13.8 % (trypsin) / 18.3 % (AspN) across all
-                     runs, against 14.3 % / 17.6 % within a timepoint. The
-                     median-of-ratios factor removes essentially all run-to-run
-                     variation and what remains is irreducible prep + LC noise.
-                     That is the number to quote for the assay.
-
-  For a peptide that DOES change, the across-run CV measures the biology and is
-  a CV of nothing useful. Hence `class`, which is load-bearing and is written
-  out for every peptide rather than assumed.
-
-CLASSES
-=======
-  phospho          the measurement. Across-run CV is SIGNAL.
-  depleting        unmodified partner of a phospho form that measurably falls
-                   (Y602, Y937). Across-run CV is CONVERSION, not noise.
-  flat_Y_unmod     Tyr-bearing unmodified construct peptide with no measurable
-                   change -- inside the §17 reference band. THE ASSAY CHANNELS.
-  reference        Tyr-free construct peptide that BUILDS the normalisation.
-                   NOT individually flat: median-of-ratios forces the MEDIAN of
-                   the pool flat, not each member, so a reference disagreeing
-                   with the consensus keeps its disagreement (measured range
-                   9.1-73.4 %). Cannot validate the normalisation it defines.
-  construct_other  Tyr-free construct peptide not used as a reference.
-  bsa              albumin carrier -- see below.
-
-WHY THE CARRIER IS NOT CORRECTED
-================================
-BSA goes into the reaction tube and is split across three S-traps with
-everything else, so each aliquot carries the same BSA and the construct
-peptides in that same aliquot see the same prep, LC and instrument. The
-construct-derived factor should therefore flatten BSA too. It does not: BSA is
-the only class that fails to improve. Three hypotheses, each tested here from
-the production tables:
-
-  H1  BSA's variation is INDEPENDENT of the construct's -- i.e. the carrier is
-      not really sharing the aliquot. Test: Pearson r between the two per-run
-      log2 load profiles. PARTLY REJECTED, and the useful part is that the
-      aliquoting demonstrably works: r = +0.80 (trypsin) / +0.52 (AspN), so
-      BSA and the construct do move together run by run.
-
-      BSA's spread is nevertheless LARGER in both series -- 1.75x against the
-      construct's 1.40x (trypsin), 1.97x against 1.51x (AspN) -- and the two
-      proteases fail for DIFFERENT reasons, which the regression slope
-      separates:
-
-        trypsin  slope 1.33, r 0.80. BSA tracks the construct but responds
-                 MORE STEEPLY, so the construct-derived factor systematically
-                 UNDER-corrects it and leaves residual spread.
-        AspN     slope 0.85, r 0.52. Most of BSA's extra spread here is simply
-                 NOT correlated with the construct, so dividing by the
-                 construct factor removes little and ADDS the factor's own
-                 estimation noise (variances sum for independent terms). This
-                 is the case where normalising makes a carrier peptide worse.
-
-      Either way the conclusion is the same: a construct-derived factor cannot
-      correct the carrier. Most plausible mechanism, INFERRED NOT MEASURED:
-      BSA and the construct are not lost in the same proportion through the
-      S-trap, and recovery depends on total load. Testable by running the
-      carrier at two deliberate loads.
-
-  H2  BSA's variation is driven by CYSTEINE (alkylation completeness) -- BSA
-      has 35 cysteines and 17 disulfides, far more than the references.
-      NOT SUPPORTED, but the panel cannot power a positive claim either way:
-      only 7 BSA peptides exist across both series and every Cys/Cys-free cell
-      is n<=3, so the script refuses to return a verdict on it.
-
-      What can be said is that the DIRECTION is wrong where there is anything
-      to see: trypsin's three Cys-containing BSA peptides average 34.8 % raw
-      CV against 77.2 % for the single Cys-free one -- the opposite of what
-      variable alkylation predicts. AspN's cells are n=1 vs n=2 and its single
-      Cys peptide (DLTKVHKEC[cam]C[cam]HG, 95.0 %) cannot be separated from
-      simply being one bad peptide.
-
-      So cysteine is not the explanation for the carrier's behaviour, and
-      neither comparison should be quoted as evidence that it is not. The
-      carrier's behaviour is explained by H1 and H3.
-
-  H3  These particular BSA peptides are badly MEASURED, not badly behaved.
-      SUPPORTED. The two worst are the two with defects already documented
-      elsewhere in this record: `DAFLGSFLYEYSR` carries an `override` verdict
-      whose rationale says the 58.069 and 56.479 min candidates BOTH look
-      correct and both match the prediction, i.e. an unresolved two-feature
-      ambiguity; `DTHKSEIAHRFK` needed the §8d focused-integration exception.
-
-  Also checked and NOT the explanation: abundance. BSA's measured areas are
-  only 2.0x (trypsin) / 5.8x (AspN) the construct references -- the same part
-  of the scale, so this is not saturation or a vast-excess carrier effect.
-
-  CONCLUSION: BSA cannot serve as a loading control here, and the production
-  normalisation correctly does not use it as one. A carrier protein prevents
-  surface losses; it is not an internal standard. A real loading control would
-  be a heavy-labelled peptide spiked at a known amount, which would also be
-  immune to H3's two measurement defects.
-
-EXCLUDED RUN
-============
-`trypsin/90sec_rep3` carries a documented RT tilt (early:late 0.04x) that no
-constant factor removes (§15b). Across-run CVs are reported BOTH with all 18
-runs and with that one dropped; nothing is silently excluded. AspN drops no
-run, so its two columns are identical by construction.
-
-CV = sample SD (ddof=1) / arithmetic mean, x100. Summaries are MEDIANS, never
-means, so one bad timepoint cannot carry a peptide.
-
-Sites are DERIVED from the FASTA (EphA3 residue = construct position + 452) and
-the construct layout is asserted, so a changed FASTA fails loudly rather than
-renumbering the sites silently.
-
-Replicates are PREP replicates -- one quenched reaction split across three
-S-traps. Their spread is prep + LC variance, not biological error. There is no
-biological replication in this series.
-
-USAGE
-=====
+Usage
+-----
     python tests/reproducibility.py                 # both proteases
     python tests/reproducibility.py --protease AspN
-    python tests/reproducibility.py --self-test
+    python tests/reproducibility.py --self-test     # synthetic, no data
 """
-
 import argparse
 import csv
 import os
@@ -164,14 +37,14 @@ EPHA3_OFFSET = 452
 EPHA3_BLOCK = (124, 531)
 JM_Y = (596, 602)
 
-# Unmodified partners measured to deplete over the time course (§17).
+# Unmodified partners measured to deplete over the time course.
 DEPLETING = {
     ("DPHTYE", 1), ("DPHTYE", 2),                       # Y602, AspN
     ("EIFTGVEYSSC[UNIMOD:4]DTIAK", 2),                  # Y937, trypsin
 }
-# Documented RT tilt, §15b. Reported, never silently dropped.
+# Documented RT tilt. Reported, never silently dropped.
 OUTLIER_RUNS = {("trypsin", "90sec_rep3"):
-                "RT tilt, early:late 0.04x -- no constant factor removes it (§15b)"}
+                "RT tilt, early:late 0.04x -- no constant factor removes it"}
 
 CLASS_ORDER = ["phospho", "depleting", "flat_Y_unmod", "construct_other",
                "reference", "bsa"]
@@ -432,7 +305,7 @@ HEADER = [
     "#                   drift across the acquisition. Median over the timepoints of",
     "#                   norm_cv_comparison_*.tsv.",
     "# cv_across_*_all   SD over ALL runs pooled (n_runs_all).",
-    "# cv_across_*_keep  the same with trypsin/90sec_rep3 dropped (documented RT tilt, §15b).",
+    "# cv_across_*_keep  the same with trypsin/90sec_rep3 dropped (documented RT tilt).",
     "#                   AspN drops no run, so its _all and _keep columns are identical.",
     "#",
     "# READ THE `class` COLUMN BEFORE READING ANY CV.",

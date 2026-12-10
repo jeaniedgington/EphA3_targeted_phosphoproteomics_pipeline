@@ -1,102 +1,22 @@
 #!/usr/bin/env python
-"""Where does this instrument actually put a fragment, as a function of m/z?
+"""Where does this instrument put a fragment, as a function of m/z?
 
-Step 2 of the EphA3 phospho time-course pipeline.
-Fits the m/z offset curve that the tight final extraction is centred on, from
-the confident peptides found by 01_confident_set.py, and writes it in the
-format `chromatogram extract --mz-axis` reads.
+Step 2. Fits the per-charge m/z offset curve from the confident set, derives
+the extraction tolerance the calibrated residual supports, and with
+--write-axis writes the axis the stage-2 extraction reads.
 
-WHY A CURVE AND NOT AN OFFSET
------------------------------
-Measured on all 18 runs of each series, bright 1+ fragments:
+Reads   <project>/extraction_tol0p5/<protease>/xic_*/xic_trace.parquet
+        <project>/calibration/confident_set_<protease>.tsv
+Writes  <project>/calibration/knots_<protease>.tsv, knots_per_charge_,
+        per_run_offset_, recommended_tolerance_, calibration_ions_,
+        fit_parameters_<protease>.json
+        <bundle>/mz_axes/<key>.parquet                 (--write-axis only)
 
-    m/z bin      trypsin        AspN
-    140-300      -0.167 Da      -0.129 Da
-    400-600      -0.070         -0.036
-    800-1200     -0.067         -0.014
-
-A single scalar would be wrong by ~0.15 Da at one end of the range. The two
-series also differ by 0.038 Da at low m/z, consistent with the instrument
-recalibration dated 23 Nov 2026 between them, so they are never pooled.
-
-THE RULE THAT KEEPS THIS HONEST
--------------------------------
-The confident set is selected on channel count, apex spread, S/N and cross-run
-RT agreement -- and NEVER on mass deviation. Selecting peptides for small mass
-error and then fitting their mass error would underestimate the residual
-scatter, which is the quantity that sets the final extraction tolerance.
-
-1+ FRAGMENTS ONLY, AND THE MEASUREMENT THAT SETTLED IT
-------------------------------------------------------
-The production curve is fitted from **1+ fragments alone** (--fragment-charges),
-and 2+ fragments are excluded from the curve and from quant downstream. The
-first fit of these runs measured, per series, the residual about each class's
-own best-case curve:
-
-    class   residual MAD      p95|e|        verdict
-    1+      0.027 / 0.037     0.13 / 0.16   within a +/-0.15 Da window
-    2+      0.080 / 0.069     0.39 / 0.42   not usable at any window we would set
-
-(trypsin / AspN.) A class whose 95th-percentile residual is 0.4 Da cannot be
-addressed by a 0.15 Da window: centring it correctly on average does not help
-when individual ions scatter three times wider than the window. Including 2+
-would import that scatter into every quantified channel.
-
-Note this is NOT the same claim as F7's "exactly halved at 2+". F7 concerns a
-fragment of fixed MASS; a 2+ ion at m/z 500 is a mass-1000 fragment, so in m/z
-coordinates much of the halving is absorbed and the two classes in fact land
-close together in CENTRE (trypsin 290: -0.165 vs -0.133). What disqualifies 2+
-here is its SCATTER, not its centre.
-
-Also relevant, had pooling been chosen: `MZ_AXIS_TABLE`
-(constellation/massspec/mz_axis.py:67) is
-`level, mz, shift_th, se_th, coherence, half_window_th` -- no charge column --
-and the engine applies `axis.corrected(level, mz)` with no charge argument
-(sweep/engine.py:388). The format can hold exactly one curve per level, so
-"a 1+ curve" and "the curve" are the same object; nothing is discarded at
-write time.
-
-2+ is still measured and written to `knots_per_charge_*.tsv`, and
-`recommended_tolerance_*.tsv` reports its residual about the applied 1+ curve,
-so the exclusion is evidenced in the outputs rather than merely asserted.
-
-  * Apex scans only (+/- --apex-scans). Off-apex scans are background, and
-    background error is flat and wide: including it pulls the median toward
-    zero and inflates the MAD.
-  * One point per (run, peptide, ion), intensity-weighted over those scans.
-    Per-scan points would let one abundant peptide with 200 scans dominate.
-  * A bin whose MAD exceeds --max-bin-mad never becomes a knot.
-  * A bin that disagrees with BOTH its neighbours by more than --max-knot-jump
-    never becomes a knot either. The instrument's profile is smooth on a 100 Da
-    grid, so a lone excursion of a sizeable fraction of the ~1 Da mass lattice
-    is a misassignment, not a shift. This is what removes the trypsin 1+ bin at
-    1190 m/z (+0.158 Da between -0.075 and -0.045, against AspN's -0.081 at the
-    same m/z): it passed the MAD veto on 17 ions, and interpolating through it
-    would have centred every fragment near 1190 about 0.23 Da wrong -- missing
-    them outright at the tolerance we intend to use.
-  * Unmodified forms only, and never a peptidoform in the confident set's
-    curated exclusion list -- pY is the measurement, not the calibrant.
-
-THE FIT ITERATES
-----------------
-Choosing the right peak needs the offset; measuring the offset needs the right
-peak. Round 1 uses the peaks `--rule nearest` already chose. Later rounds
-re-select from the `--rule all` candidates as the peak nearest (theoretical +
-current offset), and re-fit. `--rounds 1` skips this and reports what round 1
-alone would give, which is the honest test of whether the wider table was
-needed at all.
-
-OUTPUT
-------
-`knots_<protease>.tsv`     the curve, per level and charge, with n / MAD per bin
-`recommended_tolerance.tsv` the window the residual supports, per level
-and, with --write-axis, `<bundle>/mz_axes/<key>.parquet` per run, via
-a vendored copy of Constellation's `save_mz_axis` (see the attribution block
-below). The Constellation CLI has no entry point for "write an axis from my
-numbers", so the ~80-line writer is reproduced here instead of importing the
-library, which would pull in torch for two symbols.
+Usage
+-----
+    python pipeline/02_fit_mz_axis.py --protease trypsin
+    python pipeline/02_fit_mz_axis.py --protease trypsin --write-axis
 """
-
 from __future__ import annotations
 
 import argparse

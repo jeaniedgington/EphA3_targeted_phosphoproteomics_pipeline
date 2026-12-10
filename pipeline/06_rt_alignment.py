@@ -1,75 +1,24 @@
 #!/usr/bin/env python3
-"""Where does each run's chromatography actually sit, and how do we correct it?
+"""Where does each run's chromatography sit?
 
-THE QUESTION
-------------
-The 32 curated anchors are single consensus retention times, but the runs do
-not share one retention axis. Measured on these runs (3 Dec 2026), with a
-fixed anchor and the production +/-0.40 min integration window, the fraction of
-(entry, run) pairs whose own local apex falls OUTSIDE the window is:
+Step 6. Builds a per-run retention-time map from the curated anchors of the
+abundant unmodified peptides. The map interpolates OFFSETS rather than
+absolute times, and is forced monotone by isotonic regression; every placement
+is labelled (interpolated, extrapolated, sparse_global, global_nonmonotone) so
+extrapolation is never silent. The improvement is measured leave-one-out.
 
-    trypsin    5 / 411  =  1.2 %
-    AspN      64 / 385  = 16.6 %
-
-So trypsin would survive a fixed window and **AspN would not**. `DFGLSRVLE` is
-the clearest single case: drift span 0.954 min, and 60min_rep2 sits at -0.609
-min from the anchor, far enough out that the run's signal is simply missed.
-
-This builds a per-run retention-time map from the apexes of the abundant,
-confident, **unmodified** peptides, so every window can be placed where that
-run's chromatography actually put the peak.
-
-WHY THE ANCHOR SET EXCLUDES PHOSPHO FORMS
------------------------------------------
-Two reasons, and the second is the one that matters. First, they are scarce and
-weak -- the whole point of the experiment is that they change with ATP, so in
-the noATP and T0 runs there is nothing to locate. Second and decisively, a
-phospho form's retention is what the alignment is being built to PREDICT.
-Letting it also define the map would make the placement partly self-fulfilling
-and destroy the disjointness this project keeps between selection criteria and
-the calibrated quantity. The anchors are unmodified peptides only; the phospho
-forms are consumers of the map, never contributors.
-
-THE MAP IS ON OFFSETS, NOT ON ABSOLUTE TIMES
---------------------------------------------
-For each run, the knots are (reference RT, observed apex - reference RT) and
-the offset is interpolated linearly between them. Interpolating the ABSOLUTE
-observed times instead is wrong at the edges: `numpy.interp` clamps, so a
-target at 9.70 min with the earliest anchor at 10.65 would be mapped onto that
-anchor's observed time -- an error of a minute, applied precisely where the
-Y602 phospho form lives. On offsets, clamping instead carries the nearest
-anchor's offset outward, which is the correct conservative behaviour.
-
-Monotonicity is checked, not assumed: the resulting map is evaluated on a fine
-grid and, if it is not non-decreasing, the run falls back to its global median
-offset and is flagged. A map that reorders the gradient is a broken fit.
-
-GUARD, AS SPECIFIED IN THE PLAN
--------------------------------
-A target needs `--min-local-anchors` anchors within `--local-radius-min` of its
-reference RT. Below that it is placed with the run's global median offset and
-marked `extrapolated` in the output, so every extrapolated placement is visible
-rather than silent. This matters most early: the trypsin anchor set has nothing
-before 12.13 min, while the AspN set reaches down to 10.65 min, which is the
-region the Y602 forms (9.70 and 11.60) occupy.
-
-THE IMPROVEMENT IS MEASURED LEAVE-ONE-OUT
------------------------------------------
-An anchor is always well aligned by a map it helped fit, so quoting the
-residual over the anchor set would be circular and would overstate the gain.
-Every anchor is therefore evaluated against a map refitted **without** it.
-Non-anchor targets need no such treatment; they never entered any fit.
-
-Self-contained single file: the trace loader and the Prosit cache reader are
-duplicated in each script that needs them rather than factored into a shared
-module, so every file can be read and run on its own.
+Reads   <project>/scoring/anchors_curated_<protease>.tsv (+ .sha256)
+        <project>/scoring/anchors_proposed_<protease>.tsv
+        <project>/scoring/scores_<protease>.tsv
+        <project>/extraction_cal/<protease>/xic_*/xic_trace.parquet
+Writes  <project>/rt_alignment/rt_map_<protease>.tsv,
+        rt_alignment_anchors_, rt_alignment_eval_, rt_alignment_<p>.png
 
 Usage
 -----
     python pipeline/06_rt_alignment.py --protease AspN
     python pipeline/06_rt_alignment.py --protease trypsin --self-test
 """
-
 from __future__ import annotations
 
 import argparse

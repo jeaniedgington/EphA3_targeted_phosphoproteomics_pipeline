@@ -1,116 +1,25 @@
 #!/usr/bin/env python3
-"""What does each integration actually look like, and where should its edges go?
+"""Integrate each target over its aligned retention window.
 
-THE QUESTION
-------------
-The RT map (`06_rt_alignment.py`) places a window in each run; this script
-is what you look at before trusting any area it produces. For every curated
-entry it integrates with the locked rule, draws the boundaries on the traces,
-and asks for a verdict. Abundant peptides are confirmed at a glance; the rest
-get boundaries drawn by hand.
+Step 7 -- review gate 2. A signed trapezoid over a +/-0.40 min window placed
+on the aligned anchor, with NO background subtraction: the background is
+measured and reported beside the area rather than removed. Areas are
+intensity x SECONDS. Which fragment ions enter an area is a curated decision,
+recorded in ION_SETS below.
 
-TWO PROPOSED WINDOWS, SIDE BY SIDE, DELIBERATELY
-------------------------------------------------
-Each panel shows and integrates BOTH:
-
-`rule`   the locked +/-0.40 min window of the integration plan. Kept as the
-         provenance comparison, because the measured CV response says
-         narrowing makes reproducibility WORSE (+/-0.40 -> 27 %, +/-0.15 ->
-         53 %) when the window is placed on an UNALIGNED anchor -- the apex
-         wanders between runs and a narrow window clips a different fraction
-         each time. The RT map removes that wander, which is what makes the
-         narrower data-driven boundary safe here. See THE POLICY below.
-
-`walk`   a data-driven boundary: from the apex of the cross-run consensus,
-         walk out either side to `--boundary-frac` of apex height above the
-         local baseline. At the project default of 0.02 this is the same
-         **2 %-of-height BASE width** convention used everywhere else in this
-         repo -- NOT FWHM, and roughly 2.4x wider than FWHM for a Gaussian.
-         Always quote the threshold with the number.
-
-Showing both means "confirm" and "redraw" are one review: you can see what a
-custom boundary would buy before committing to it.
-
-THE POLICY (reviewer, 4 Dec 2026)
-----------------------------------
-`walk` is the production boundary for EVERY entry. Specific entries are then
-adjusted by hand, recorded in `BOUNDARY_OVERRIDES` below. An entry the
-reviewer did not name keeps its walk boundary as drawn.
-
-This reverses the 3 Dec position (`rule` everywhere), and the reason it can:
-the rule's advantage was robustness to anchor wander, and the RT map now
-removes the wander. On the 26 agreeing entries the two windows differ by
-0.1-0.5 percentage points of replicate CV in either direction, so neither is
-measurably better -- but the walk tracks the actual peak, which means a
-boundary adjustment on a panel is a statement about the chromatography rather
-than a nudge to an arbitrary constant. `rule_area` stays in the output so the
-switch is auditable rather than a silent change of number.
-
-Each override records BOTH the delta the reviewer asked for AND the walk
-boundary it was asked against. If a re-fit moves the walk, the override is
-stamped `override_stale=yes` and the run prints a warning: a delta silently
-re-applied to a different boundary is the vetting-invalidation failure mode
-that `anchors_curated` guards with a sha256, and the same discipline applies
-here.
-
-BOUNDARIES LIVE IN REFERENCE-RT SPACE
---------------------------------------
-A custom boundary is stored as `lo_min`/`hi_min` on the **reference** axis and
-mapped into each run through that run's RT map, exactly like the centre. Store
-them per run instead and you would be hand-correcting drift that the map
-already handles, 18 times over, and the boundary would stop meaning anything
-when a run is added.
-
-This also means the overlay is honest: traces are drawn **aligned**, each run
-shifted by its own offset at this entry's anchor, so the boundary you draw is
-the boundary every run gets.
-
-BACKGROUND: NOT SUBTRACTED (reviewer, 5 Dec 2026)
---------------------------------------------------
-`--baseline none` is the default and the production setting: the reported
-area is the **raw integral between the boundaries**. The ring background is
-still measured and reported per (entry, run) as `ring_background`, so the
-size of the floor inside each number stays visible -- it is just not removed.
-
-Two consequences, stated because they change how the output reads:
-
-1. **A no-ATP channel will not read zero.** It reads the integrated floor.
-   ATP dependence must therefore be judged as a RATIO against that floor,
-   not as "absent vs present". Under subtraction a true zero was attainable;
-   it is not here.
-2. **Every area is positive**, since raw intensities are non-negative. The
-   trapezoid is still computed signed, but the property it was guarding --
-   that no-ATP noise must not bias areas positive -- no longer holds, because
-   nothing is subtracted for the noise to be measured against.
-
-`--baseline ring` restores the previous behaviour (median of a 1.0-3.0 min
-ring either side, same channels, subtracted) for comparison.
-
-**The walk BOUNDARY still uses the ring baseline, and must.** "2 % of height
-above baseline" is a statement about peak SHAPE, and with no baseline the
-walk would keep stepping outward while the trace sat above 2 % of the
-absolute apex -- on any trace with a floor that runs to the search limit.
-Boundary-finding and integration are different operations and the baseline
-belongs to only one of them.
-
-FOCUSED-INTEGRATION ENTRIES
-----------------------------
-Entries flagged `focused_integration` in the curated table are the reason this
-script exists. They are drawn FIRST, their `focused_note` is printed on the
-panel, and their row in the worksheet is pre-marked `needs_custom`. Their
-`rule` area is computed but must not be reported as production.
-
-Self-contained single file: `RTMap`/`pava` are duplicated from
-`06_rt_alignment.py`, and the trace reader likewise, rather than factored into a
-shared module, so every file can be read and run on its own. Any change to the
-alignment maths must be made in both.
+Reads   <project>/scoring/anchors_curated_<protease>.tsv (+ .sha256)
+        <project>/scoring/anchors_proposed_<protease>.tsv
+        <project>/scoring/scores_<protease>.tsv
+        <project>/rt_alignment/rt_map_<protease>.tsv
+        <project>/extraction_cal/<protease>/xic_*/xic_trace.parquet
+Writes  <project>/integration_review/<protease>/integration_areas_<p>.tsv,
+        integration_worksheet_<protease>.tsv and one panel per entry
 
 Usage
 -----
     python pipeline/07_integrate.py --protease AspN
     python pipeline/07_integrate.py --protease trypsin --self-test
 """
-
 from __future__ import annotations
 
 import argparse
@@ -1268,8 +1177,8 @@ def _verdict(md: dict, msnr: float, ratio: float, wnote: str, width: float,
     REVIEWER POLICY, 4 Dec 2026: the walk boundary is production for every
     entry; named entries are adjusted in `BOUNDARY_OVERRIDES`; an entry the
     reviewer did not name keeps its walk boundary as drawn. This replaces the
-    3 Dec `confirm_rule` default -- see THE POLICY in the module docstring for
-    why the rule's robustness argument lapses once the RT map is in place.
+    3 Dec `confirm_rule` default, whose robustness argument lapses once the
+    RT map places each window on the run's own chromatography.
 
     An auto flag alone no longer forces `needs_custom`: the reviewer worked
     every trypsin panel by eye, and on the one flagged entry (pY937, median

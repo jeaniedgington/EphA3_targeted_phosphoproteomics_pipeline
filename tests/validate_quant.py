@@ -1,118 +1,16 @@
 #!/usr/bin/env python3
-"""validate_quant.py -- synthetic end-to-end validation of the
-EphA3 time-course quant path.
+"""Synthetic end-to-end validation of the quantification path.
 
-THE QUESTION THIS ANSWERS
-=========================
-Does the production number come out right when the WHOLE CHAIN runs, not
-just when one function is tested on its own?
+Fabricates a project directory with planted retention times, intensities and
+a known between-sample ratio, runs steps 06 to 09 over it and asserts the
+pipeline recovers the planted answers. The fixture includes a valid gate-1
+review chain, so the anchor gate's happy path is covered here too.
 
-A production area for one (peptidoform, charge, run) is the output of a
-five-stage composition:
+Needs no data, no network and no Constellation.
 
-    xic_trace.parquet
-      -> rt_map_<prot>.tsv              (06_rt_alignment.py)
-      -> curated anchor placed in THIS run, RT-locally
-      -> ION_SETS channel selection
-      -> BOUNDARY_OVERRIDES window
-      -> signed trapezoid, no background subtraction
-
-The three scripts' own `--self-test` flags are unit-level: they prove
-`integrate()` recovers a planted Gaussian's area, that `label_to_channel`
-maps ion names correctly, and that the eight production windows are the
-numbers we think they are. All true, all useful -- and none of them
-execute the chain. A bug in a HANDOFF between stages passes every one of
-them, and the handoff is precisely where this project's two worst
-failures happened:
-
-  * a global-median RT offset, fitted on late-eluting normalisers, walked
-    the 9.7 min pY-DPHTYE window off its peak and flattened the time
-    course to nothing;
-  * auto gates promoted one-ion interferent features at 11.8 / 13.6 /
-    49.7 min over the real locus.
-
-The first of those is locked in below as assertion group 1. The second is
-Gate 1's job and is human by design -- see WHAT THIS DOES NOT VALIDATE.
-
-HOW IT WORKS
-============
-It fabricates the three inputs both scripts read, runs the REAL scripts
-on them, and asserts the outputs. Nothing is reimplemented here; the code
-under test is loaded from the repo by path and called through its own
-`main()`.
-
-    extraction_cal/<prot>/<run>/xic_trace.parquet   fabricated
-    scoring/anchors_proposed_<prot>.tsv             fabricated
-    scoring/anchors_curated_<prot>.tsv (+ .sha256) fabricated, gate-1 valid
-    scoring/scores_<prot>.tsv                       fabricated
-
-No bundle, no Constellation, no Koina, no network, no OSC. The plan for
-this validator assumed synthetic *bundles* were needed; they are not,
-because the pipeline's entry point is `xic_trace.parquet`. Everything
-upstream of that is Constellation's, and is validated upstream.
-
-THE DECISION TABLES ARE SYNTHETIC, DELIBERATELY
-===============================================
-`BOUNDARY_OVERRIDES` and `ION_SETS` in 07_integrate.py are
-monkeypatched with the small synthetic tables below rather than exercised
-as they ship. The split of duties:
-
-  * THIS file tests the MECHANISM -- that a pinned window is honoured
-    exactly, that staleness fires on a re-based delta and not on a pinned
-    entry, that an inverted window refuses to run, that removing a
-    channel removes exactly its contribution.
-  * The review script's own `EXPECT` dict tests the DECISIONS -- all
-    eight production windows, as absolute minutes.
-
-Keeping them apart means this file does not break every time a reviewer
-moves a boundary, while the boundaries themselves stay asserted
-somewhere. If the two tables were exercised as they ship, a window change
-would turn this validator red for no reason, and a red test nobody
-believes is worse than no test.
-
-WHAT THIS DOES NOT VALIDATE
-===========================
-It validates that the code does what the documentation says. It does NOT
-and cannot tell you:
-
-  * that a window sits on the RIGHT PEAK. That is Gate 1, it is human by
-    design, and no synthetic fixture can supply it -- the fixture knows
-    where the peak is because it put it there.
-  * that a Prosit prediction, a modification mass or a charge state is
-    correct. Those enter upstream.
-  * anything biological.
-
-A methods section may claim the pipeline is tested end to end against
-known inputs. It may not claim the peak assignments are machine-verified.
-
-FIXTURE DESIGN
-==============
-Two proteases (`trypsin`, `AspN`) built from the SAME entry table, so
-"one code path" is testable as equal areas from equal input. Six runs,
-two timepoints x three prep replicates, named to the production pattern
-`xic_<timepoint>_rep<N>` so `tp_of` / `tp_key` parse them.
-
-`xic_60min_rep3` is the DRIFT RUN. Its retention shift is non-uniform --
-+0.02 min at 10 min rising to +0.72 min by 30 min and flat above -- which
-is the shape of the real AspN failure: align on the late normalisers and
-the early target is 0.64 min out, far outside its own ~0.28 min walked
-window.
-
-Every channel carries a small positive floor plus mean-zero noise. The
-floor is required, not decorative: the aligner defines snr as
-apex / median(trace) and refuses any entry whose median is <= 0, so a
-mean-zero fixture drops entries at random and quietly shortens the knot
-set. Because the floor is there, an "absent" entry integrates its floor
-rather than zero -- which is what the production rule (signed trapezoid,
-no subtraction) actually does, and is what assertion group 3 checks.
-
-USAGE
-=====
-    python -I tests/validate_quant.py              # the full pass
-    python -I tests/validate_quant.py --keep       # leave the fixture on disk
-    python -I tests/validate_quant.py --self-test  # the fixture builders only
-
-Exits non-zero on the first failed assertion.
+Usage
+-----
+    python tests/validate_quant.py
 """
 from __future__ import annotations
 
