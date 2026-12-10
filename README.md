@@ -153,11 +153,25 @@ Two points in the pipeline require a human and refuse to proceed without one.
 **Gate 1 — retention-time anchors.** `05_curate_anchors.py` proposes an anchor
 per entry; nothing downstream may use a proposal. The curated table carries a
 verdict, reviewer, date and written rationale per row, plus the SHA-256 of the
-proposals it was reviewed against. Re-running the proposer invalidates the
-review, and the pipeline exits non-zero naming the offending rows.
+proposals it was reviewed against, and a checksum sidecar over the table
+itself.
+
+Both consumers of that table — `06_rt_alignment.py` and `07_integrate.py` —
+verify it before doing anything, and **exit non-zero naming the offending
+rows** if either the table no longer matches its sidecar or a verdict was
+reviewed against different proposals. The check is not decoration: without it,
+editing one curated retention time took a measured area from 7,078 to 0 with a
+clean exit code.
+
+Changing a reviewed anchor is a normal part of the method — several of these
+entries are deliberate overrides — so the gate does not forbid it. It requires
+that the change go through `05_curate_anchors.py`, which re-signs the table and
+re-stamps the row, leaving the new value on the record under a named reviewer
+and date.
 
 **Gate 2 — quantification ion sets.** Which fragment ions enter an area is a
-curated decision, recorded the same way.
+curated decision, recorded the same way. These live in `ION_SETS` in
+`07_integrate.py`, beside the evidence each choice rests on.
 
 The curated tables ship in `inputs/`: they are both the input and the audit
 trail.

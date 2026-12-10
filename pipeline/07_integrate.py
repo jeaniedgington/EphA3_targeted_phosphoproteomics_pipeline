@@ -115,6 +115,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -300,6 +301,92 @@ def require(path: Path, produced_by: str) -> Path:
             f"  the project directory from inputs/ as README.md describes."
         )
     return path
+
+
+def verify_gate(scoring_dir: Path, prot: str) -> None:
+    """Refuse to run on a review that no longer matches what was reviewed.
+
+    Gate 1 is only a gate if something checks it. `05_curate_anchors.py` stamps
+    every curated row with the SHA-256 of the proposal table the verdict was
+    made against, and writes a checksum sidecar over the curated table itself,
+    but a stamp nothing verifies is provenance, not enforcement: before this
+    check existed, breaking the chain or silently editing a curated anchor RT
+    changed the published areas with a clean exit code.
+
+    Two independent things are checked, because they fail differently:
+
+      1. the curated table against its own `.sha256` sidecar, which catches a
+         hand-edit or a truncated copy of the reviewed file;
+      2. every row's `proposed_sha256` against the proposals on disk, which
+         catches the reviewed-against-something-else case -- re-running the
+         proposer on changed data invalidates the review, and that must stop
+         the pipeline rather than silently re-anchor it.
+
+    Re-running `05_curate_anchors.py` rewrites both consistently, so a genuine
+    re-curation passes. Nothing else does.
+
+    Duplicated deliberately into each consumer of the curated table, so that
+    any one file can be read and run on its own.
+    """
+    curated = require(scoring_dir / f"anchors_curated_{prot}.tsv",
+                      "pipeline/05_curate_anchors.py (and ships in inputs/)")
+    sidecar = scoring_dir / f"anchors_curated_{prot}.sha256"
+    proposed = scoring_dir / f"anchors_proposed_{prot}.tsv"
+
+    if sidecar.exists():
+        want = sidecar.read_text().split()[0].strip()
+        have = hashlib.sha256(curated.read_bytes()).hexdigest()
+        if want != have:
+            raise SystemExit(
+                f"error: GATE 1 FAILED -- {curated.name} does not match its "
+                f"checksum.\n"
+                f"  sidecar {sidecar.name} records {want[:16]}...\n"
+                f"  the file on disk hashes to  {have[:16]}...\n"
+                f"  The curated anchors are a human review record. Something "
+                f"has edited\n"
+                f"  them since they were signed. Restore the reviewed file, or "
+                f"re-run\n"
+                f"  pipeline/05_curate_anchors.py to re-sign a deliberate "
+                f"change.")
+    else:
+        raise SystemExit(
+            f"error: GATE 1 FAILED -- {sidecar.name} not found beside "
+            f"{curated.name}.\n"
+            f"  The curated anchors are only usable with the checksum that "
+            f"signs them;\n"
+            f"  both ship in inputs/scoring/ and are written together by\n"
+            f"  pipeline/05_curate_anchors.py.")
+
+    if not proposed.exists():
+        raise SystemExit(
+            f"error: GATE 1 FAILED -- {proposed.name} not found.\n"
+            f"  Every curated verdict records the SHA-256 of the proposals it "
+            f"was made\n"
+            f"  against, and that chain cannot be checked without them. They "
+            f"ship in\n"
+            f"  inputs/scoring/ and are written by "
+            f"pipeline/04_score_targets.py.")
+
+    prop_sha = hashlib.sha256(proposed.read_bytes()).hexdigest()
+    stale = []
+    for r in read_tsv(curated):
+        got = (r.get("proposed_sha256") or "").strip()
+        if got and got != prop_sha:
+            stale.append((r["modified_sequence"], r["precursor_charge"], got))
+    if stale:
+        lines = "\n".join(f"    {s} {z}+  reviewed against {g[:16]}..."
+                           for s, z, g in stale[:10])
+        more = f"\n    ... and {len(stale) - 10} more" if len(stale) > 10 else ""
+        raise SystemExit(
+            f"error: GATE 1 FAILED -- {len(stale)} curated row(s) were "
+            f"reviewed against\n"
+            f"  a different set of proposals than {proposed.name}, which now "
+            f"hashes to\n"
+            f"  {prop_sha[:16]}...\n{lines}{more}\n"
+            f"  The review is invalid for this input. Re-run "
+            f"pipeline/05_curate_anchors.py\n"
+            f"  and re-review, or restore the proposals the verdicts were made "
+            f"against.")
 
 
 def read_tsv(path: Path) -> list[dict]:
@@ -935,6 +1022,7 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = base / prot
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    verify_gate(proj / "scoring", prot)
     curated = read_tsv(require(proj / "scoring" / f"anchors_curated_{prot}.tsv",
                                "pipeline/05_curate_anchors.py (and ships in inputs/)"))
     targets, meta = {}, {}

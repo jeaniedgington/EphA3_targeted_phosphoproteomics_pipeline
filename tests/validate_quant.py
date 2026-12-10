@@ -42,7 +42,8 @@ under test is loaded from the repo by path and called through its own
 `main()`.
 
     extraction_cal/<prot>/<run>/xic_trace.parquet   fabricated
-    scoring/anchors_curated_<prot>.tsv              fabricated
+    scoring/anchors_proposed_<prot>.tsv             fabricated
+    scoring/anchors_curated_<prot>.tsv (+ .sha256) fabricated, gate-1 valid
     scoring/scores_<prot>.tsv                       fabricated
 
 No bundle, no Constellation, no Koina, no network, no OSC. The plan for
@@ -117,6 +118,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import importlib.util
 import shutil
 import sys
@@ -352,17 +354,42 @@ def write_traces(root: Path, prot: str, rng: np.random.Generator) -> None:
 
 
 def write_tables(root: Path, prot: str) -> None:
+    """Fabricate a project directory, including a VALID gate-1 review chain.
+
+    The fixture writes proposals, stamps each curated row with their SHA-256
+    and signs the curated table with a checksum sidecar, exactly as
+    `05_curate_anchors.py` does. That is not ceremony: `06` and `07` verify
+    that chain before they read an anchor, so a fixture without it cannot run
+    them -- and building it here means this validator also covers the gate on
+    the happy path, leaving only the tamper cases to be checked by hand.
+    """
     sc = root / "scoring"
     sc.mkdir(parents=True, exist_ok=True)
-    with (sc / f"anchors_curated_{prot}.tsv").open("w", newline="") as fh:
+
+    prop = sc / f"anchors_proposed_{prot}.tsv"
+    with prop.open("w", newline="") as fh:
+        fh.write("# SYNTHETIC fixture -- validate_quant.py\n")
+        w = csv.writer(fh, delimiter="\t")
+        w.writerow(["protease", "modified_sequence", "precursor_charge",
+                    "proposed_rt_min", "auto_tier"])
+        for seq, z, ref, role, *_ in ENTRIES:
+            w.writerow([prot, seq, z, f"{ref:.4f}", 1])
+    prop_sha = hashlib.sha256(prop.read_bytes()).hexdigest()
+
+    curated = sc / f"anchors_curated_{prot}.tsv"
+    with curated.open("w", newline="") as fh:
         fh.write("# SYNTHETIC fixture -- validate_quant.py\n")
         w = csv.writer(fh, delimiter="\t")
         w.writerow(["protease", "modified_sequence", "precursor_charge",
                     "anchor_rt_min", "verdict", "reviewer", "date",
-                    "focused_integration", "focused_note", "rationale"])
+                    "focused_integration", "focused_note", "rationale",
+                    "proposed_sha256"])
         for seq, z, ref, role, *_ in ENTRIES:
             w.writerow([prot, seq, z, f"{ref:.4f}", "accept", "SYNTHETIC",
-                        "2026-12-04", "", "", f"fixture role: {role}"])
+                        "2026-12-04", "", "", f"fixture role: {role}",
+                        prop_sha])
+    (sc / f"anchors_curated_{prot}.sha256").write_text(
+        f"{hashlib.sha256(curated.read_bytes()).hexdigest()}  {curated.name}\n")
     with (sc / f"scores_{prot}.tsv").open("w", newline="") as fh:
         fh.write("# SYNTHETIC fixture -- validate_quant.py\n")
         w = csv.writer(fh, delimiter="\t")
