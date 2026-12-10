@@ -10,9 +10,10 @@ and then explains the one peptide class that normalisation does not improve.
   WITHIN-TIMEPOINT   sample SD over the THREE prep replicates of one timepoint,
                      then the MEDIAN over the six timepoints. Isolates prep + LC
                      noise. Carries NO information about drift across the
-                     two-hour acquisition. Already written per timepoint by
-                     `09_normalize_quant.py` into `cv_per_peptide_*.tsv`;
-                     reproduced here so the two statistics sit together.
+                     two-hour acquisition. Written per (peptide, timepoint)
+                     by `09_normalize_quant.py` into
+                     `norm_cv_comparison_*.tsv`; the median over timepoints is
+                     taken here so the two statistics sit together.
 
   ACROSS-RUN         sample SD over ALL runs pooled. For a peptide that does not
                      change over the time course there is no biology in this
@@ -216,6 +217,24 @@ def read_fasta(path):
     return seqs
 
 
+def fasta_path(project: Path) -> Path:
+    """The construct sequence, from the project directory or from `inputs/`.
+
+    The FASTA is a shipped reference input, not something a run produces, so a
+    bare checkout must be able to find it: a copy in the project directory wins
+    (that is how the production analysis was laid out), and `<repo>/inputs/` is
+    the fallback. Without the fallback this script works only against a project
+    directory somebody remembered to copy the FASTA into, which is exactly the
+    kind of silent setup dependency the rest of the pipeline avoids.
+    """
+    for cand in (project / FASTA, REPO / "inputs" / FASTA):
+        if cand.exists():
+            return cand
+    raise SystemExit(
+        f"error: {FASTA} not found in {project} or {REPO / 'inputs'}.\n"
+        f"  It ships with this repository at inputs/{FASTA}.")
+
+
 def check_layout(seq):
     """Refuse a construct that is not the one the site numbering assumes."""
     if len(seq) != CONSTRUCT_LEN:
@@ -306,9 +325,28 @@ def collect(quant_dir, protease, construct):
     ki = {c: i for i, c in enumerate(kh)}
     key = {(r[0], int(r[1])): r for r in kr}
 
-    wh, wr = read_tsv(q / f"cv_per_peptide_{protease}.tsv")
-    wi = {c: i for i, c in enumerate(wh)}
-    within = {(r[1], int(r[2])): r for r in wr}
+    # The within-timepoint CVs are derived from `norm_cv_comparison_*.tsv`,
+    # which `09_normalize_quant.py` writes as one row per (peptide, timepoint).
+    # An earlier version of this script read a wide `cv_per_peptide_*.tsv`
+    # instead -- but no script in this pipeline produces that file, so real
+    # mode depended on an artifact left behind by a since-changed step and was
+    # unrunnable from a clean project directory. The long table carries exactly
+    # the same per-timepoint numbers; the medians below were checked against
+    # the orphaned file and agree to the published decimal.
+    ch, cr = read_tsv(q / f"norm_cv_comparison_{protease}.tsv")
+    c_seq, c_z = ch.index("modified_sequence"), ch.index("precursor_charge")
+    c_raw, c_norm = ch.index("cv_raw_pct"), ch.index("cv_norm_pct")
+    per_tp: dict = {}
+    for r in cr:
+        k = (r[c_seq], int(r[c_z]))
+        a, b = per_tp.setdefault(k, ([], []))
+        if r[c_raw].strip():
+            a.append(float(r[c_raw]))
+        if r[c_norm].strip():
+            b.append(float(r[c_norm]))
+    within = {k: {"cv_raw_median": float(np.median(a)) if a else float("nan"),
+                  "cv_norm_median": float(np.median(b)) if b else float("nan")}
+              for k, (a, b) in per_tp.items()}
 
     rh, rr = read_tsv(q / f"quant_raw_{protease}.tsv")
     nh, nr = read_tsv(q / f"norm_raw_{protease}.tsv")
@@ -334,8 +372,7 @@ def collect(quant_dir, protease, construct):
         cls = classify(k[0], k[1], r[2],
                        yes(kk[ki["is_phospho"]]), yes(kk[ki["has_tyrosine"]]),
                        yes(nn[ref_i]))
-        gv = lambda col: (float(ww[wi[col]]) if ww and ww[wi[col]].strip()
-                          else float("nan"))
+        gv = lambda col: (ww[col] if ww else float("nan"))
         recs.append({
             "protease": protease, "modified_sequence": k[0],
             "precursor_charge": k[1], "protein": r[2],
@@ -392,7 +429,8 @@ HEADER = [
     "#",
     "# cv_within_*       median over the 6 timepoints of the CV across that timepoint's",
     "#                   THREE prep replicates. Prep + LC noise only; says nothing about",
-    "#                   drift across the acquisition. Same numbers as cv_per_peptide_*.tsv.",
+    "#                   drift across the acquisition. Median over the timepoints of",
+    "#                   norm_cv_comparison_*.tsv.",
     "# cv_across_*_all   SD over ALL runs pooled (n_runs_all).",
     "# cv_across_*_keep  the same with trypsin/90sec_rep3 dropped (documented RT tilt, §15b).",
     "#                   AspN drops no run, so its _all and _keep columns are identical.",
@@ -659,7 +697,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", type=Path, default=PROJECT,
-                    help="project directory (default: the OSC path)")
+                    help="project directory (default: <repo>/outputs)")
     ap.add_argument("--quant-dir", type=Path, default=None,
                     help="default <project>/quant")
     ap.add_argument("--out-dir", type=Path, default=None,
@@ -674,7 +712,7 @@ def main(argv=None):
 
     quant = a.quant_dir or (a.project / "quant")
     out = a.out_dir or quant
-    construct = read_fasta(a.project / FASTA)[CONSTRUCT]
+    construct = read_fasta(fasta_path(a.project))[CONSTRUCT]
     check_layout(construct)
 
     proteases = ("trypsin", "AspN") if a.protease == "both" else (a.protease,)
