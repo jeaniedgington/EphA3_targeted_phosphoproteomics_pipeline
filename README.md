@@ -8,8 +8,7 @@ acquired on a Thermo Stellar linear ion trap and quantified under two proteases
 This repository is the method of record: it contains every step from converted
 instrument data to the final normalised quantification tables, with the
 reasoning for each choice in the script that implements it. The mass
-spectrometry data are deposited separately in PRIDE and are not part of this
-repository.
+spectrometry data are deposited separately in PRIDE.
 
 ## What the experiment measures
 
@@ -19,18 +18,6 @@ three S-trap preparations, giving 18 targeted runs per protease and 36 in total.
 Each run acquires MS2 against a fixed inclusion list of unmodified/phospho
 peptide pairs, non-tyrosine controls and BSA carrier peptides.
 
-The design unit is the **pair**: a tyrosine peptide in its unmodified and
-phosphorylated forms. The unmodified form is abundant and reliably detected, so
-it supplies the retention anchor and the depletion channel; the phospho form is
-the measurement. Neither is interpretable alone.
-
-**The three replicates are preparation replicates of one reaction**, not
-independent biological replicates. Their spread measures preparation and
-instrument variability. The reaction itself is n = 1.
-
-See [docs/samples.md](docs/samples.md) for the construct, the samples and the
-run inventory, and [docs/method_design.md](docs/method_design.md) for why these
-particular peptides are on the inclusion lists.
 
 ## What you can run
 
@@ -107,8 +94,7 @@ Stage 3, in order:
 | 08 | `08_quant_table.py` | the raw quantification tables |
 | 09 | `09_normalize_quant.py` | the normalised tables |
 
-Each script is a single self-contained file that states its own reasoning in its
-docstring. Where two scripts need the same non-trivial engine it is duplicated
+Each script is a single self-contained file with documented reasoning. Where two scripts need the same non-trivial engine it is duplicated
 rather than imported, so that any one file can be read and run on its own; the
 duplication is noted in both.
 
@@ -148,10 +134,10 @@ alternative.
 
 ### Two review gates
 
-Two points in the pipeline require a human and refuse to proceed without one.
+Two points in the pipeline require interrogation.
 
 **Gate 1 — retention-time anchors.** `05_curate_anchors.py` proposes an anchor
-per entry; nothing downstream may use a proposal. The curated table carries a
+per entry. The curated table carries a
 verdict, reviewer, date and written rationale per row, plus the SHA-256 of the
 proposals it was reviewed against, and a checksum sidecar over the table
 itself.
@@ -175,46 +161,6 @@ curated decision, recorded the same way. These live in `ION_SETS` in
 
 The curated tables ship in `inputs/`: they are both the input and the audit
 trail.
-
-## Method decisions
-
-Most reasoning lives in the script that implements it. These few are
-cross-cutting and have no single owner.
-
-- **Centroiding: the vendor (Thermo) algorithm**, reversing an earlier choice of
-  a local apex centroider. The cost is measured: fragment mass-error MAD rises
-  from 0.037 to 0.044 Da. The reason is that vendor-centroided peaks are what
-  `ThermoRawFileParser` and `msconvert` also produce, making it the defensible
-  substrate; detection calls were identical either way (18/30).
-- **Mass tolerance is read off the data, not asserted.** The calibrated residual
-  supports ±0.096 Da for trypsin and ±0.159 Da for AspN at 1+; extraction runs
-  at 0.15 Da. **2+ fragments are excluded from production** — their residual MAD
-  is 0.063–0.067 Da with a 95th percentile past 0.42 Da, so they cannot be
-  calibrated to a usable window.
-- **The collision energy is derived, not inherited.** Sweeping Prosit NCE
-  against the observed spectra puts the optimum at Prosit NCE 30 for an
-  instrument setting of 24, an offset of **+6**, at median cosine 0.9945
-  (trypsin) and 0.9835 (AspN). An inherited +3 scored 0.9858 / 0.9697.
-- **Retention-time alignment interpolates offsets, not absolute times**, and the
-  map is forced monotone by isotonic regression. Every placement is labelled
-  (`interpolated`, `extrapolated`, `sparse_global`, `global_nonmonotone`), so
-  extrapolation is never silent.
-- **Integration** is a signed trapezoid over a ±0.40 min window on the aligned
-  anchor, with **no background subtraction**. The background is measured and
-  reported beside the area rather than removed. Areas are **intensity ×
-  seconds**.
-- **Normalisation** is median-of-ratios over the construct's tyrosine-free
-  peptides, split into cysteine-containing and cysteine-free classes. It halves
-  the preparation variability (trypsin within-timepoint CV 35.1 % → 14.3 %) and
-  shrinks fold changes, so it is the conservative choice. Across all 18 runs the
-  residual CV is 13.8 % (trypsin) and 18.3 % (AspN).
-- **The BSA carrier is not an internal standard and is not used to normalise.**
-  Aliquoting worked, but the carrier's load response differs from the
-  construct's (slope 1.33 trypsin, 0.85 AspN), so correcting on it would inject
-  error rather than remove it.
-- **Exclusions are reported, never silently dropped.** Runs held out of an
-  analysis, partial cycles, ambiguous classifications and unit assumptions all
-  appear in the output.
 
 ## Data availability
 
