@@ -7,8 +7,7 @@ acquired on a Thermo Stellar linear ion trap and quantified under two proteases
 
 This repository is the method of record: every step from converted instrument
 data to the final normalised quantification tables, as it was run. The
-experimental design and the rationale for the method are in the manuscript; the
-mass spectrometry data are deposited separately in PRIDE.
+experimental design and the rationale for the method are detailed in manuscript (ADD CITATION); the mass spectrometry data are deposited separately in PRIDE (ADD IDENTIFIER).
 
 ## What the experiment measures
 
