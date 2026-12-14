@@ -1,0 +1,28 @@
+{
+  "protease": "AspN",
+  "argv": [
+    "scripts/261202_curate_anchors.py",
+    "--protease",
+    "AspN",
+    "--reviewer",
+    "Regina M. Edgington",
+    "--date",
+    "2026-12-03"
+  ],
+  "reviewer": "Regina M. Edgington",
+  "date": "2026-12-03",
+  "max_rt_mad_min": 0.3,
+  "max_positive_gap_min": 1.0,
+  "proposals_sha256": "bc296b22847134abe2c8502ec1c8ddb33a89add636118c42a7d9d3b985d8fe38",
+  "curated_sha256": "dc0f65dd6a02a7d12ba062b3cb5599016e6adc0eb3907c1b03a6bb88f5b66176",
+  "verdicts": {
+    "reject": 12,
+    "override": 5,
+    "accept": 7
+  },
+  "n_pins": 3,
+  "n_explicit_rejects": 0,
+  "n_held_unstable_rt": 0,
+  "n_held_prior_conflict": 0,
+  "n_panel_verdicts": 13
+}

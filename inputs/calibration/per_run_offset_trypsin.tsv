@@ -1,0 +1,20 @@
+# protease=trypsin; calibrants=9; production fragment charges=1+; bright fragments at the locus apex (+/-0.1 min), one point per (run, peptide, ion), intensity-weighted; bins 100.0 Da wide, >=8 ions, MAD<=0.25 and neighbour gap<=0.15 to be used; rounds=1; per-run median over all calibration ions
+run	median_error_da
+xic_noATP_rep1	-0.10954
+xic_noATP_rep2	-0.08922
+xic_noATP_rep3	-0.10642
+xic_T0_rep1	-0.08324
+xic_T0_rep2	-0.0776
+xic_T0_rep3	-0.09162
+xic_30sec_rep1	-0.0752
+xic_30sec_rep2	-0.09002
+xic_30sec_rep3	-0.09887
+xic_90sec_rep1	-0.0862
+xic_90sec_rep2	-0.09653
+xic_90sec_rep3	-0.06734
+xic_6min_rep1	-0.06053
+xic_6min_rep2	-0.08399
+xic_6min_rep3	-0.08978
+xic_60min_rep1	-0.03901
+xic_60min_rep2	-0.09049
+xic_60min_rep3	-0.08152

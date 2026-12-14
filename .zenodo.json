@@ -1,0 +1,53 @@
+{
+  "title": "Analysis code for in vitro investigation of site-specific phosphorylation of recombinant EphA3",
+  "upload_type": "software",
+  "description": "Analysis pipeline for a targeted phosphoproteomics time course of recombinant EphA3, measured on a Thermo Stellar linear ion trap under trypsin and AspN digestion. Takes Constellation XIC traces to normalised per-sample peptide quantities: mass calibration, Prosit NCE calibration, target scoring, reviewed retention-time anchors, monotone RT alignment, integration, and median-of-ratios normalisation on the construct's tyrosine-free peptides. The mass spectrometry data are in PRIDE under accession PXD089319 (doi:10.6019/PXD089319).",
+  "creators": [
+    {
+      "name": "Alvarado, Daisy",
+      "affiliation": "Biophysics Graduate Program, The Ohio State University",
+      "orcid": "0009-0000-0814-1746"
+    },
+    {
+      "name": "Edgington, Regina M.",
+      "affiliation": "Department of Chemistry and Biochemistry, The Ohio State University",
+      "orcid": "0009-0009-7813-9890"
+    },
+    {
+      "name": "Mukherjee, Swapnil",
+      "affiliation": "Department of Chemistry and Biochemistry, The Ohio State University",
+      "orcid": "0009-0003-9470-8340"
+    },
+    {
+      "name": "Barua, Asmita",
+      "affiliation": "Department of Chemistry and Biochemistry, The Ohio State University"
+    },
+    {
+      "name": "Wilburn, Damien B.",
+      "affiliation": "Department of Chemistry and Biochemistry, The Ohio State University",
+      "orcid": "0000-0002-1255-9982"
+    },
+    {
+      "name": "Belyy, Vladislav",
+      "affiliation": "Department of Chemistry and Biochemistry, The Ohio State University",
+      "orcid": "0000-0003-2813-8215"
+    }
+  ],
+  "license": "Apache-2.0",
+  "access_right": "open",
+  "keywords": [
+    "phosphoproteomics",
+    "targeted proteomics",
+    "mass spectrometry",
+    "EphA3",
+    "ion trap"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.6019/PXD089319",
+      "relation": "references",
+      "resource_type": "dataset",
+      "scheme": "doi"
+    }
+  ]
+}

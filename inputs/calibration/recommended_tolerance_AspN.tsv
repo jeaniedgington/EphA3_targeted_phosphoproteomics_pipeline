@@ -1,0 +1,4 @@
+# protease=AspN; calibrants=9; production fragment charges=1+; bright fragments at the locus apex (+/-0.1 min), one point per (run, peptide, ion), intensity-weighted; bins 100.0 Da wide, >=8 ions, MAD<=0.25 and neighbour gap<=0.15 to be used; rounds=1
+level	charge_set	in_production	n_ions	n_knots_used	residual_median	residual_mad	p95_abs	p99_abs	supports_tolerance_da	within_target
+2	1	yes	1896	11	0.00011	0.03727	0.15866	0.20914	0.159	no
+2	2	no	1401	11	0.01774	0.06677	0.4431	0.51473	0.443	no

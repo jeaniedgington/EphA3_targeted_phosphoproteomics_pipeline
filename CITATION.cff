@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this pipeline, please cite it as below."
+title: "Analysis code for in vitro investigation of site-specific phosphorylation of recombinant EphA3"
+abstract: >-
+  Analysis pipeline for a targeted phosphoproteomics time course of
+  recombinant EphA3, measured on a Thermo Stellar linear ion trap under
+  trypsin and AspN digestion. Takes Constellation XIC traces to normalised
+  per-sample peptide quantities: mass calibration, Prosit NCE calibration,
+  target scoring, reviewed retention-time anchors, monotone RT alignment,
+  integration, and median-of-ratios normalisation on the construct's
+  tyrosine-free peptides. The mass spectrometry data are in PRIDE under
+  accession PXD089319 (doi:10.6019/PXD089319).
+authors:
+  - family-names: Alvarado
+    given-names: Daisy
+    orcid: "https://orcid.org/0009-0000-0814-1746"
+    affiliation: "Biophysics Graduate Program, The Ohio State University"
+  - family-names: Edgington
+    given-names: Regina M.
+    orcid: "https://orcid.org/0009-0009-7813-9890"
+    affiliation: "Department of Chemistry and Biochemistry, The Ohio State University"
+  - family-names: Mukherjee
+    given-names: Swapnil
+    orcid: "https://orcid.org/0009-0003-9470-8340"
+    affiliation: "Department of Chemistry and Biochemistry, The Ohio State University"
+  - family-names: Barua
+    given-names: Asmita
+    affiliation: "Department of Chemistry and Biochemistry, The Ohio State University"
+  - family-names: Wilburn
+    given-names: Damien B.
+    orcid: "https://orcid.org/0000-0002-1255-9982"
+    affiliation: "Department of Chemistry and Biochemistry, The Ohio State University"
+  - family-names: Belyy
+    given-names: Vladislav
+    orcid: "https://orcid.org/0000-0003-2813-8215"
+    affiliation: "Department of Chemistry and Biochemistry, The Ohio State University"
+repository-code: "https://github.com/jeaniedgington/epha3-site-specific-phosphorylation-analysis"
+license: Apache-2.0
+keywords:
+  - phosphoproteomics
+  - targeted proteomics
+  - mass spectrometry
+  - EphA3
+  - ion trap

@@ -1,0 +1,26 @@
+# protease=AspN; prediction-free pass 1; window=+/-0.4 min; bg=p99.0 outside +/-1.0 min, over_bg=5.0x, min_apex=50.0; rt 4.0-56.0 min; per-run gates: channels>=5, spread<=12.0s, snr>=10.0; confident: >=12 runs agreeing within +/-0.5 min; envelope reported but NOT gated (interim +/-0.5 Da isotope overlap)
+modified_sequence	precursor_charge	is_modified	calibration_excluded	n_runs	n_runs_passing_anywhere	n_runs_agreeing	consensus_rt_min	rt_mad_min	rt_spread_min	median_channels_over_bg	median_apex_spread_s	median_snr	median_frag_mass_dev_da	in_confident_set	exclusion_reason
+DC[UNIMOD:4]PAALYQLML	2	yes	no	18	1	1	45.6319			24.0	8.01	12.741	-0.0119	no	
+DC[UNIMOD:4]PAALY[UNIMOD:21]QLML	2	yes	no	18	5	5	24.8634	0.1069	0.5335	21.0	11.17	21.529	0.0138	no	
+DC[UNIMOD:4]WQKDRNNRPKFEQIVSIL	3	yes	no	18	2	1	47.1323			30.0	0.0	11.751	-0.0789	no	
+DEGYRLPPPM	2	no	no	18	0	0								no	
+DEGY[UNIMOD:21]RLPPPM	2	yes	no	18	18	18	11.8969	0.0547	0.5347	22.0	4.72	21.359	0.0066	no	
+DESHAGC[UNIMOD:4]EKSLHTLFG	3	yes	no	18	15	13	36.6976	0.1802	0.8542	46.0	7.99	44.324	-0.0236	no	
+DETYVPKAF	1	no	no	18	18	18	39.0849	0.1333	0.6934	14.0	1.6	620.531	-0.0554	yes	
+DFGLSRVLE	2	no	no	18	18	18	50.376	0.1078	0.7225	20.5	1.61	85.6415	0.0022	yes	
+DFLGEASIMGQF	2	no	no	18	17	17	38.1899	0.1565	0.9009	29.0	6.23	23.39	-0.1011	yes	
+DITTFRTTG	2	no	no	18	18	18	29.1353	0.1205	0.8798	14.0	3.185	112.959	0.0025	yes	
+DKLIRNPGSLKIITSAAARPSNLLL	3	no	no	18	1	1	40.3341			45.0	1.8	13.601	-0.0932	no	
+DLAARNILINSNLVC[UNIMOD:4]KVS	3	yes	no	18	18	13	42.1389	0.2184	0.7205	36.0	4.78	14.97	-0.1322	no	
+DLTKVHKEC[UNIMOD:4]C[UNIMOD:4]HG	2	yes	no	18	13	12	42.2361	0.2413	0.8275	11.0	3.175	32.5265	0.0064	no	
+DMGYVHR	2	no	no	18	18	18	15.9058	0.0667	0.7201	10.0	1.6	28.629	-0.06	yes	
+DMGY[UNIMOD:21]VHR	2	yes	no	18	17	17	30.3738	0.1865	0.6938	16.0	6.39	21.695	-0.065	no	
+DPHTYE	2	no	yes	18	16	16	13.5922	0.0667	0.6667	11.0	6.42	19.545	-0.1163	no	pass 1 locks onto the 13.4 min feature (16/18 runs, MAD 0.067) because that feature has tighter chromatography than the peptide. It is a diagnosed interferent: M+0 is 0.00-0.05 of the envelope in ALL 18 runs, it is b2/y4-dominant, 4-5x larger than the real peak, and flat across the series (late/base 0.85) where the peptide depletes 76%. The real locus is ~11.5 min, established by manual vetting (median cosine 0.88 over 12 runs vs the 260908 identification, all six channels co-eluting r = 0.72-1.00). The criterion that separates them is the precursor envelope, which the interim +/-0.5 Da extraction destroys via isotope overlap -- so this pass cannot make the call and is overridden here.
+DPHTY[UNIMOD:21]E	1	yes	no	18	1	1	37.0351			7.0	0.0	10.431	-0.0515	no	
+DPHTY[UNIMOD:21]E	2	yes	no	18	0	0								no	
+DRNNRPKFEQIVSIL	3	no	no	18	12	12	16.2979	0.1875	0.8543	5.5	8.035	14.398	-0.0452	yes	
+DSFLRKH	2	no	no	18	18	18	41.3977	0.2172	0.9237	14.0	4.02	48.1385	-0.0494	yes	
+DTHKSEIAHRFK	3	no	no	18	17	17	11.8645	0.0533	0.5899	33.0	4.59	101.894	-0.0187	yes	
+DTIAKIST	2	no	no	18	17	17	16.0776	0.0536	0.6938	20.0	4.75	31.575	-0.0831	yes	
+DWLNGVWTAHC[UNIMOD:4]KEIFTGVEYSSC[UNIMOD:4]	3	yes	no	18	1	1	40.3346			53.0	0.0	20.974	0.0117	no	
+DWLNGVWTAHC[UNIMOD:4]KEIFTGVEY[UNIMOD:21]SSC[UNIMOD:4]	3	yes	no	18	0	0								no	

@@ -1,0 +1,2 @@
+protease	instrument_nce	best_prosit_nce	offset	median_cosine	cosine_at_best_minus_2	cosine_at_best_plus_2	inherited_nce	cosine_at_inherited	n_entries	optimum_at_grid_edge	model	fragmentation	rt_window_min	bg_exclude_min
+trypsin	24	30	+6	0.9945	0.9897	0.9809	27	0.9858	9	no	Prosit_2025_intensity_40PTM	HCD	0.4	1

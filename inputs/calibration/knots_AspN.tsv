@@ -1,0 +1,13 @@
+# protease=AspN; calibrants=9; production fragment charges=1+; bright fragments at the locus apex (+/-0.1 min), one point per (run, peptide, ion), intensity-weighted; bins 100.0 Da wide, >=8 ions, MAD<=0.25 and neighbour gap<=0.15 to be used; rounds=1; PRODUCTION curve -- 1+ fragments only; this is what --mz-axis applies and what quant uses
+charge_set	coherence	charges_present	mz	mz_lo	mz_hi	half_window_th	n_ions	shift_th	mad_th	se_th	used	veto_reason
+1	0.83333	1	217.08	140.0	240.0	50.0	108	-0.11782	0.04077	0.00392	yes	
+1	0.95395	1	294.14	240.0	340.0	50.0	304	-0.12937	0.03741	0.00215	yes	
+1	0.98016	1	381.18	340.0	440.0	50.0	252	-0.06692	0.03691	0.00233	yes	
+1	0.90717	1	482.21	440.0	540.0	50.0	237	-0.0355	0.04962	0.00322	yes	
+1	0.92636	1	587.34	540.0	640.0	50.0	258	-0.01214	0.04574	0.00285	yes	
+1	0.92032	1	703.29	640.0	740.0	50.0	251	-0.01	0.03524	0.00222	yes	
+1	0.97653	1	783.4	740.0	840.0	50.0	213	-0.00747	0.03726	0.00255	yes	
+1	0.98582	1	900.51	840.0	940.0	50.0	141	-0.01292	0.02444	0.00206	yes	
+1	0.97436	1	987.54	940.0	1040.0	50.0	78	-0.03011	0.03697	0.00419	yes	
+1	0.97222	1	1084.07	1040.0	1140.0	50.0	36	-0.04552	0.03237	0.0054	yes	
+1	1.0	1	1149.52	1140.0	1400.0	130.0	18	-0.08096	0.01148	0.00271	yes	

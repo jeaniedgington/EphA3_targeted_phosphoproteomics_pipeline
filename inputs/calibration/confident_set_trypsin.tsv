@@ -1,0 +1,32 @@
+# protease=trypsin; prediction-free pass 1; window=+/-0.4 min; bg=p99.0 outside +/-1.0 min, over_bg=5.0x, min_apex=50.0; rt 4.0-56.0 min; per-run gates: channels>=5, spread<=12.0s, snr>=10.0; confident: >=12 runs agreeing within +/-0.5 min; envelope reported but NOT gated (interim +/-0.5 Da isotope overlap)
+modified_sequence	precursor_charge	is_modified	calibration_excluded	n_runs	n_runs_passing_anywhere	n_runs_agreeing	consensus_rt_min	rt_mad_min	rt_spread_min	median_channels_over_bg	median_apex_spread_s	median_snr	median_frag_mass_dev_da	in_confident_set	exclusion_reason
+AVDEGYR	2	no	no	18	18	18	12.1668	0.0401	0.6401	6.0	1.6	94.375	-0.0555	yes	
+AVDEGY[UNIMOD:21]R	2	yes	no	18	0	0								no	
+DAFLGSFLYEYSR	2	no	no	18	0	0								no	
+DFLGEASIMGQFDHPNIIR	3	no	no	18	13	12	36.5659	0.0663	0.2668	8.0	3.195	44.2245	0.0093	yes	
+EIFTGVEYSSC[UNIMOD:4]DTIAK	2	yes	no	18	1	1	39.2704			12.0	3.2	10.679	-0.098	no	
+EIFTGVEY[UNIMOD:21]SSC[UNIMOD:4]DTIAK	2	yes	no	18	9	9	31.6713	0.0267	0.2134	6.0	1.6	16.341	-0.0424	no	
+EISVAIK	2	no	no	18	18	18	26.0318	0.0401	0.4802	11.0	4.8	78.602	-0.12	yes	
+ELDATNISIDK	2	no	no	18	18	18	31.6409	0.0525	0.3477	20.0	1.685	90.738	-0.0983	yes	
+ETYGDMADC[UNIMOD:4]C[UNIMOD:4]EK	2	yes	no	18	18	17	47.9801	0.0269	0.2402	36.0	4.79	56.321	0.0102	no	
+FEQIVSILDK	2	no	no	18	18	18	47.6381	0.0404	0.2932	22.0	2.4	86.1785	-0.0875	yes	
+HDAQFTVIQLVGMLR	2	no	no	18	1	1	37.1351			13.0	0.0	10.4	0.1362	no	
+IITSAAARPSNLLLDQSNVDITTFR	3	no	no	18	9	9	50.976	0.0266	0.1599	31.0	3.2	23.012	-0.0712	no	
+LC[UNIMOD:4]VLHEK	2	yes	no	18	18	18	11.2498	0.0399	0.4269	16.5	1.625	41.8055	-0.1383	no	
+LPPPMDC[UNIMOD:4]PAALYQLMLDC[UNIMOD:4]WQK	3	yes	no	18	0	0								no	
+LPPPMDC[UNIMOD:4]PAALY[UNIMOD:21]QLMLDC[UNIMOD:4]WQK	3	yes	no	18	0	0								no	
+MPC[UNIMOD:4]TEDYLSLILNR	3	yes	no	18	11	11	11.5698	0.0532	0.1872	12.0	1.61	57.633	-0.0705	no	
+NILINSNLVC[UNIMOD:4]K	2	yes	no	18	18	18	39.8426	0.04	0.2667	27.0	1.61	489.353	-0.096	no	
+PYWEMSNQDVIK	2	no	no	18	0	0								no	
+PY[UNIMOD:21]WEMSNQDVIK	2	yes	no	18	0	0								no	
+SKPVMIVTEYMENGSLDSFLR	3	no	no	18	1	1	37.0781			10.0	0.0	10.904	0.0655	no	
+SKPVMIVTEY[UNIMOD:21]MENGSLDSFLR	3	yes	no	18	2	2	41.6521	0.0401	0.0801	9.0	3.2	17.399	-0.1273	no	
+TTGDWLNGVWTAHC[UNIMOD:4]K	3	yes	no	18	17	17	40.3974	0.0536	0.5865	37.0	6.38	167.461	-0.0598	no	
+VLEDDPEAAYTTR	2	no	no	18	18	18	27.3137	0.0401	0.3466	32.5	3.21	356.074	-0.084	yes	
+VLEDDPEAAY[UNIMOD:21]TTR	2	yes	no	18	3	3	22.7825	0.0531	0.1334	17.0	3.21	19.012	-0.0929	no	
+VSDFGLSR	2	no	no	18	18	18	27.7276	0.0534	0.4803	14.0	1.6	559.3255	-0.0582	yes	
+VVGAGEFGEVC[UNIMOD:4]SGR	2	yes	no	18	18	18	30.551	0.04	0.3196	24.0	1.605	51.5125	-0.0888	no	
+WTSPEAIAYR	2	no	no	18	18	18	34.4792	0.04	0.2673	22.0	3.995	396.3445	-0.0764	yes	
+WTSPEAIAY[UNIMOD:21]R	2	yes	no	18	10	10	46.882	0.0267	0.1334	23.5	4.005	19.3285	-0.0411	no	
+YLSDMGYVHR	2	no	no	18	17	17	26.9342	0.0271	0.3196	15.0	1.61	32.256	-0.0785	yes	
+Y[UNIMOD:21]LSDMGYVHR	2	yes	no	18	2	2	35.83	0.0401	0.0803	16.0	1.6	13.6575	-0.0369	no	
